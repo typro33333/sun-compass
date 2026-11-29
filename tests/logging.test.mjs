@@ -29,3 +29,12 @@ assert.equal((await broken(new Request('https://test/'))).status,500);
 assert(!lines.join('\n').includes('SECRET'));
 assert(lines.every(line=>JSON.parse(line).timestamp));
 console.log('JSON logging checks passed: schemas, request correlation, privacy, HEAD/405/404/500 and cache status.');
+for (const [serve, path] of [[handler, '/'], [handler, '/api/forecast'], [handler, '/system-preview'], [handler, '/missing'], [broken, '/']]) {
+  const { headers } = await serve(new Request('https://test' + path));
+  assert.match(headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.equal(headers.get('strict-transport-security'), 'max-age=31536000');
+  assert.equal(headers.get('x-frame-options'), 'DENY');
+  assert.equal(headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+  assert.match(headers.get('permissions-policy'), /geolocation=\(self\)/);
+}
