@@ -17,6 +17,7 @@ const visitors = createVisitorLogger({ redis, log: line => { const entry = JSON.
 const assets = new Map(process.env.SOL_BUILD_ASSETS ? JSON.parse(process.env.SOL_BUILD_ASSETS) : [
   ['/', 'index.html'],
   ['/index.html', 'index.html'],
+  ['/privacy', 'privacy.html'], ['/privacy/', 'privacy.html'],
   ['/system-sizing', 'system-sizing.html'],
   ['/system-sizing/', 'system-sizing.html'],
   ['/panel-dimensions', 'panel-dimensions.html'],
@@ -25,8 +26,8 @@ const assets = new Map(process.env.SOL_BUILD_ASSETS ? JSON.parse(process.env.SOL
 
   ['/sun-compass', 'compass.html'],
   ['/sun-compass/', 'compass.html'],
-  ['/sol-calculator', 'compass.html'],
-  ['/sol-calculator/', 'compass.html'],
+  ['/solar-calculator', 'compass.html'],
+  ['/solar-calculator/', 'compass.html'],
   ['/calculator-page.js', 'calculator-page.js'],
   ['/panel-geometry.js', 'panel-geometry.js'],
   ['/annual-placement.js', 'annual-placement.js'],

@@ -48,6 +48,7 @@
       return;
     }
     if (source !== incomingSource) resetFilter = true;
+    if (!state.ready) globalThis.recordSolarActivity?.('compass_ready');
     source = incomingSource; lastValidAt = Date.now(); state.ready = true;
     lastEvent = event;
     clearTimeout(timer);

@@ -45,8 +45,8 @@ let productionHtml = html.replace(/<script src="([^"]+)"><\/script>/g, (tag, nam
 });
 await build({entrypoints:[new URL('dist/roof-gpu.js',root).pathname],target:'browser',format:'esm',outdir:new URL('dist/',output).pathname,naming:'roof-gpu.js',banner:'/*! '+readFileSync(new URL('node_modules/three/LICENSE',root),'utf8')+' */'});
 await cp(new URL('dist/favicon.svg', root), new URL('dist/favicon.svg', output));
-const routes = [['/','index.html'], ['/index.html','index.html'], ['/sun-compass','compass.html'], ['/sun-compass/','compass.html'], ['/sol-calculator','planner.html'], ['/sol-calculator/','planner.html']];
-const extraPages = ['system-sizing.html','panel-dimensions.html'];
+const routes = [['/','index.html'], ['/index.html','index.html'], ['/sun-compass','compass.html'], ['/sun-compass/','compass.html'], ['/solar-calculator','planner.html'], ['/solar-calculator/','planner.html']];
+const extraPages = ['privacy.html','system-sizing.html','panel-dimensions.html'];
 const pageHtml = new Map(await Promise.all(['index.html',...extraPages].map(async name => [name, await readFile(new URL('dist/'+name, root),'utf8')])));
 pageHtml.set('compass.html',productionHtml.replace('src="app.js"','src="compass.js"'));
 const extraScripts = ['solar.js','home-sun.js','system-sizing.js','panel-geometry.js','info-page.js','i18n.js'];

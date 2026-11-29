@@ -30,6 +30,7 @@ type recommendationInput struct {
 	Volumes        [][][4]float64
 }
 type sunshineSample struct {
+	local   [3]float64
 	world   [3]float64
 	weight  float64
 	volumes [][]rayPlane
@@ -56,7 +57,7 @@ func (q recommendationInput) samples(day time.Time) []sunshineSample {
 			}
 			world := sunVector(sun.Azimuth, sun.Altitude)
 			ray := houseLocal(world, cs, sn)
-			s := sunshineSample{world: world, weight: weight * world[1]}
+			s := sunshineSample{local: ray, world: world, weight: weight * world[1]}
 			for _, volume := range q.Volumes {
 				pv := make([]rayPlane, len(volume))
 				for i, p := range volume {
@@ -137,11 +138,44 @@ func (q recommendationInput) score(ctx context.Context, samples []sunshineSample
 						possible = append(possible, volume)
 					}
 				}
-				if len(possible) == 0 {
+				// Other modules are parallel rectangles in the same house-local frame.
+				// Project each upstream rectangle back onto the receiving plane.
+				type bounds struct{ x0, x1, y0, y1 float64 }
+				var blockers []bounds
+				normal := cross3(panel.u, panel.v)
+				denom := dot3(normal, s.local)
+				for j, other := range axes {
+					if j == i || math.Abs(denom) < 1e-10 {
+						continue
+					}
+					delta := minus3(other.origin, panel.origin)
+					distance := dot3(normal, delta) / denom
+					if distance <= 0.0001 {
+						continue
+					}
+					for k := range delta {
+						delta[k] -= distance * s.local[k]
+					}
+					uu, vv := dot3(panel.u, panel.u), dot3(panel.v, panel.v)
+					x, y := dot3(delta, panel.u)/uu, dot3(delta, panel.v)/vv
+					x1, y1 := x+dot3(other.u, panel.u)/uu, y+dot3(other.v, panel.v)/vv
+					if x < 1 && y < 1 && x1 > 0 && y1 > 0 {
+						blockers = append(blockers, bounds{x, x1, y, y1})
+					}
+				}
+				if len(possible) == 0 && len(blockers) == 0 {
 					continue
 				}
-				for _, p := range points[i*grid*grid : (i+1)*grid*grid] {
-					if obstructed(p, possible) {
+				for j, p := range points[i*grid*grid : (i+1)*grid*grid] {
+					blocked := obstructed(p, possible)
+					x, y := (float64(j%grid)+.5)/float64(grid), (float64(j/grid)+.5)/float64(grid)
+					for _, b := range blockers {
+						if x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1 {
+							blocked = true
+							break
+						}
+					}
+					if blocked {
 						lit--
 					}
 				}

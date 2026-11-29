@@ -25,7 +25,7 @@ Go thực hiện tính toán trong tiến trình riêng và lắng nghe trên Un
 
 - `/`: trang giới thiệu và liên kết đến bốn công cụ.
 - `/sun-compass`: la bàn và quỹ đạo mặt trời; không tải dự báo thời tiết/sản lượng.
-- `/sol-calculator` (hỗ trợ cả dấu `/` cuối): dự báo điện và bố trí pin 3D (ẩn ngày khám phá và thời tiết hiện tại). Bấm **Mô phỏng hướng nắng** từ menu để chuyển trang.
+- `/solar-calculator` (hỗ trợ cả dấu `/` cuối): dự báo điện và bố trí pin 3D (ẩn ngày khám phá và thời tiết hiện tại). Bấm **Mô phỏng hướng nắng** từ menu để chuyển trang.
 - Trang tính toán chỉ hiển thị mô phỏng nhà; la bàn 2D/3D nằm tại `/sun-compass`. Trang chủ giới thiệu các công cụ của Hướng Nắng. Nút bật cảm biến nằm trong nhóm **La bàn thiết bị**. Nút **Theo la bàn thiết bị** trên mô hình nhà dùng chung cảm biến; kéo/phím mũi tên chuyển sang xoay tay. Thanh ngày/tháng đặt cạnh thanh thời gian, cập nhật đồng thời hai mô hình.
 - Xoay mặt tiền nhà 0–360° sẽ xoay cả pin và hai nhà bên; hướng pin trong dự báo vẫn tính từ Bắc. Nhà trái/phải được xác định khi đứng trong nhà nhìn ra mặt tiền, chỉnh độc lập 0–5 tầng (0 để bỏ nhà), mỗi tầng 3,2 m, áp sát nhà chính (không có khoảng cách).
 - Desktop đặt mô phỏng bên trái, nhóm điều chỉnh thu gọn bên phải; mobile xếp mô phỏng, thanh thời gian rồi các nhóm điều chỉnh. Cấu hình điện và kết quả nằm bên dưới mô phỏng. Khung 3D được thu gọn; vòng cung và mặt trời hiển thị trên lớp riêng để nhà cao không che khuất. Bóng che trên pin lấy mẫu 36 ô và dò tia tới mặt trời qua hai khối nhà bên, chưa trừ vào kWh dự báo.
@@ -117,7 +117,7 @@ API miễn phí Open-Meteo dành cho phi thương mại, có quota riêng và c�
 
 - `/`: trang giới thiệu và liên kết đến bốn công cụ.
 - `/sun-compass`: la bàn và quỹ đạo mặt trời; không tải dự báo thời tiết/sản lượng.
-- `/sol-calculator` (hỗ trợ cả dấu `/` cuối): dự báo điện và bố trí pin 3D (ẩn ngày khám phá và thời tiết hiện tại). Bấm **Mô phỏng hướng nắng** từ menu để chuyển trang.
+- `/solar-calculator` (hỗ trợ cả dấu `/` cuối): dự báo điện và bố trí pin 3D (ẩn ngày khám phá và thời tiết hiện tại). Bấm **Mô phỏng hướng nắng** từ menu để chuyển trang.
 - Mô hình mái phẳng 8 × 10 m, tầng trệt + 0–3 lầu, mỗi tầng 3,2 m. Thêm từng lầu, xoay góc nhìn bằng kéo/phím mũi tên, chỉnh hướng mặt pin 0–360°, nghiêng 0–90° và dịch cụm pin trên mái.
 - Hướng/góc nghiêng được đồng bộ với biểu mẫu dự báo. Khi chỉnh thông số, kết quả cũ bị ẩn và yêu cầu đang chờ bị hủy; bấm tính để lấy dự báo mới.
 - Chọn ngày/tháng và vị trí, kéo thanh thời gian hoặc phát từ bình minh tới hoàng hôn. Có thể nhập tọa độ thủ công nếu GPS bị từ chối. Các phép tính hình học vẫn chạy khi API thời tiết không khả dụng.
@@ -278,7 +278,7 @@ Trong dropdown, **Nhà chính & mái** cho phép đổi chiều dài 8–30 m (n
 
 Dữ liệu gắn với trình duyệt và địa chỉ website, chưa đồng bộ tài khoản/thiết bị; xóa dữ liệu website sẽ xóa mô phỏng. Trình duyệt không cho lưu sẽ có thông báo ngay dưới mô hình. Dữ liệu sai định dạng/phiên bản hoặc ngoài giới hạn không được khôi phục. Khi tính toán, trình duyệt gửi hình học mái và vật cản, cấu hình điện và tọa độ cần thiết tới gateway cùng origin. Redis lưu tạm kết quả theo hàm băm của đầu vào.
 
-Trang `/sol-calculator` ẩn cả mục **Thời gian có ánh sáng**, vẫn giữ thời gian mọc/lặn ở phần điều khiển. Kiểm thử lưu/khôi phục: `node tests/planner-state.test.cjs`; kiểm thử tải lại bản build, hủy bản nháp và kết quả gợi ý hết hạn: `bun run test:build`.
+Trang `/solar-calculator` ẩn cả mục **Thời gian có ánh sáng**, vẫn giữ thời gian mọc/lặn ở phần điều khiển. Kiểm thử lưu/khôi phục: `node tests/planner-state.test.cjs`; kiểm thử tải lại bản build, hủy bản nháp và kết quả gợi ý hết hạn: `bun run test:build`.
 
 
 ### Sao lưu và khôi phục profile mô phỏng
@@ -328,18 +328,26 @@ Hiện render và dự báo cùng dùng `PanelGeometry.scene/exposure`: mái, nh
 
 Chuỗi tính: DC từ bức xạ → bóng che → nhiệt độ → dây dẫn → bụi → hao hụt khác → giới hạn MPPT → hiệu suất inverter → clipping AC. Mỗi hao hụt chỉ trừ một lần. Dự phòng thời tiết mặc định tắt, có thể bật riêng thành kịch bản thận trọng. Giao diện hiển thị tổng DC/AC, ngân sách hao hụt và bảng từng giờ/từng tấm. Chỉnh hình học làm ẩn dự báo cũ và hủy hiệu lực phản hồi đang chờ.
 
-Hybrid cho nhập AC định mức, PV DC tối đa, hiệu suất, số MPPT, cửa sổ điện áp, dòng tối đa mỗi MPPT và điện áp vận hành giả định. Công suất DC lắp vượt mức PV thì từ chối tính. Panel được chia luân phiên vào MPPT; giới hạn dòng áp dụng riêng từng MPPT theo P/V. Cấu hình mới được lưu và xuất/nhập backup. Profile cũ vẫn đọc được; hao hụt gộp cũ không cộng vào mô hình mới, dùng các mặc định hao hụt riêng và cần kiểm tra lại trong form.
+Hybrid cho nhập AC định mức, PV DC tối đa, hiệu suất, số MPPT, cửa sổ điện áp, dòng tối đa mỗi MPPT và điện áp vận hành giả định. Công suất DC lắp vượt mức PV thì từ chối tính. Chế độ chuyên gia nhận sơ đồ như `1,2,3 + 4,5,6 ; 7,8,9`. Dấu cộng ghép hai string song song và dấu chấm phẩy chuyển sang MPPT tiếp theo. Mỗi tấm phải có mặt đúng một lần. Khi dùng bố trí tự động và có Vmp và Imp, Go nối các tấm liên tiếp thành string, chia string cho từng MPPT và tìm công suất trong cửa sổ điện áp/dòng. Khi thiếu thông số model, mô phỏng dùng điện áp vận hành đã nhập. Cấu hình mới được lưu và xuất/nhập backup. Profile cũ vẫn đọc được; hao hụt gộp cũ không cộng vào mô hình mới, dùng các mặc định hao hụt riêng và cần kiểm tra lại trong form.
 
-Giới hạn: nhiệt độ là tỷ lệ cố định do người dùng nhập, chưa có mô hình nhiệt tế bào; MPPT chưa mô tả đấu chuỗi, Voc/Isc hay kiểm tra thiết kế điện. AC từng tấm là phân bổ theo DC được nhận, không phải đo độc lập. Chưa mô phỏng bóng giữa các tấm, che khuất bầu trời khuếch tán, diode bypass/mismatch hoặc giới hạn phát lên lưới. Kịch bản lưu trữ mô phỏng sạc/xả theo giờ. ROI giả định 12 ngày đại diện cho 12 tháng, gia quyền theo số ngày từng tháng với giá điện cố định, không tính tiền bán điện dư hoặc suy giảm thiết bị.
+Giới hạn: nhiệt độ là tỷ lệ cố định do người dùng nhập, chưa có mô hình nhiệt tế bào; mô hình điện dùng Vmp/Imp ở STC, các dải bypass bằng nhau và đặc tuyến dòng/áp bậc thang. AC từng tấm là phân bổ theo DC được nhận, không phải đo độc lập. Diện tích nhận tia trực tiếp dùng lưới 6 × 6. Phần bức xạ còn lại dùng tỷ lệ bầu trời nhìn thấy có trọng số góc tới, lấy mẫu 48 hướng từ bốn điểm trên mỗi tấm. Phép xấp xỉ này gộp cả phần phản xạ mặt đất của GTI vào phần tán xạ. Kịch bản lưu trữ mô phỏng sạc/xả theo giờ. ROI giả định 12 ngày đại diện cho 12 tháng, gia quyền theo số ngày từng tháng với giá điện cố định, không tính tiền bán điện dư hoặc suy giảm thiết bị.
 
 Kiểm tra tự động: `bun run test` (bóng che riêng từng tấm, bất biến khi xoay nhà, bảo toàn năng lượng, không giảm thời tiết hai lần, clipping theo giờ, MPPT, thiếu DNI, khoảng giờ lẻ, ban đêm, luồng UI bằng mock, phản hồi cũ, persistence và proxy); `bun run test:build` (bundle sản xuất trong DOM/canvas giả lập và ngân sách hiệu năng). Chưa kiểm tra giao diện bằng trình duyệt thật, API thời tiết trực tiếp hoặc đối chiếu sản lượng đo ngoài thực tế.
 
-### Validation engine và prototype bố trí năm
+### Kiểm tra mô hình và bố trí theo sản lượng năm
 
 Báo cáo kiến trúc, lỗi tái hiện, contract geometry, kết quả test trước/sau và giới hạn: [docs/validation/AUDIT.md](docs/validation/AUDIT.md). Chạy regression CI bằng `bun run test:ci`.
 
-Trong Gợi ý có prototype so sánh bố trí theo kWh/năm với bức xạ năm giả định do người dùng nhập. Kết quả có preview và xác nhận trước khi áp dụng; không phải dự báo khí hậu năm từ Open-Meteo. Các gợi ý hiện hữu cũng cần xác nhận ở màn hình so sánh.
-
-ROI sử dụng GTI và DNI lịch sử của Open-Meteo. Gateway lấy năm dương lịch hoàn chỉnh gần nhất có ít nhất bảy ngày để nhà cung cấp cập nhật dữ liệu, rồi cache 12 biểu đồ bức xạ trung bình theo giờ trong Redis 30 ngày. Go mô phỏng mái, inverter và pin lưu trữ cho ngày 15 mỗi tháng và tính tổng theo số ngày trong tháng. Mô hình phản ánh biến động giữa các tháng nhưng làm phẳng các chuỗi ngày mưa liên tiếp trong cùng tháng. Khi thiếu dữ liệu lịch sử, dự báo điện trong ngày vẫn hoạt động và ROI hiển thị trạng thái thiếu dữ liệu.
+Trong Gợi ý, chọn **So sánh bố trí theo năm** để so sánh sản lượng AC của mái hiện tại và phương án đề xuất trước khi áp dụng. Bố trí năm và ROI dùng chung GTI và DNI lịch sử của Open-Meteo. Gateway lấy năm dương lịch hoàn chỉnh gần nhất có ít nhất bảy ngày để nhà cung cấp cập nhật dữ liệu, rồi cache 12 biểu đồ bức xạ trung bình theo giờ trong Redis 30 ngày. Go mô phỏng mái, inverter và pin lưu trữ cho ngày 15 mỗi tháng và tính tổng theo số ngày trong tháng. Mô hình phản ánh biến động giữa các tháng nhưng làm phẳng các chuỗi ngày mưa liên tiếp trong cùng tháng. Khi thiếu dữ liệu lịch sử, dự báo điện trong ngày vẫn hoạt động và ROI hiển thị trạng thái thiếu dữ liệu.
 
 Đặt `SOL_PPROF=1` trên service calculator để thu CPU, heap hoặc goroutine profile qua Unix socket. Ví dụ, từ container chẩn đoán có quyền truy cập volume socket, chạy `curl --unix-socket /run/huongnang/calc.sock http://localhost/debug/pprof/heap -o heap.pprof`. Gateway công khai chỉ cho phép các phép tính trong danh sách API.
+
+### Nhật ký định vị và la bàn
+
+Người dùng bật chia sẻ tại `/privacy`. Để đọc 20 sự kiện gần nhất từ Redis nội bộ:
+
+```sh
+docker compose -f deployments/compose.yaml exec redis redis-cli XREVRANGE 'sol:{visitors}:activity' + - COUNT 20
+```
+
+Trường `event` của mỗi bản ghi chứa JSON. Dùng `latitude` và `longitude` của `gps_ready` để vẽ điểm. Dùng `device_id` và `timestamp` để xem sự kiện `compass_ready` của cùng trình duyệt theo thời gian. Sự kiện la bàn có thể xuất hiện khi chưa có điểm GPS. Stream giữ khoảng 10.000 sự kiện gần nhất.

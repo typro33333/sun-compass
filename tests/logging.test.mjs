@@ -38,3 +38,8 @@ for (const [serve, path] of [[handler, '/'], [handler, '/api/forecast'], [handle
   assert.equal(headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
   assert.match(headers.get('permissions-policy'), /geolocation=\(self\)/);
 }
+for (const oldPath of ['/sol-calculator','/sol-calculator/','/sol-calculartor']) {
+  const redirect = await handler(new Request('https://test' + oldPath + '?lang=en'));
+  assert.equal(redirect.status,308);
+  assert.equal(redirect.headers.get('location'),'/solar-calculator?lang=en');
+}

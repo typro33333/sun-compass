@@ -4,10 +4,33 @@ const energyDialog = document.getElementById('energy-dialog');
 const energyForm = document.getElementById('energy-form');
 const systemFields={losses:{temperature:'loss-temperature',wiring:'loss-wiring',soiling:'loss-soiling',other:'loss-other'},inverter:{acKw:'inverter-ac',maxPvKw:'inverter-pv',efficiency:'inverter-efficiency',mpptCount:'mppt-count',mpptMinV:'mppt-min',mpptMaxV:'mppt-max',mpptMaxA:'mppt-current',operatingV:'mppt-operating'}};
 let lastValidSystem=Energy.defaultSystem();
-globalThis.readEnergySystem=()=>lastValidSystem=Energy.validateSystem(Object.fromEntries(Object.entries(systemFields).map(([group,fields])=>[group,Object.fromEntries(Object.entries(fields).map(([key,id])=>[key,Number($(id).value)]))])));
+globalThis.readEnergySystem=()=>{
+  const system=Energy.validateSystem(Object.fromEntries(Object.entries(systemFields).map(([group,fields])=>[group,Object.fromEntries(Object.entries(fields).map(([key,id])=>[key,Number($(id).value)]))])));
+  const vmp=Number($('Vmp').value),imp=Number($('Imp').value);
+  if(vmp>0 && imp>0)system.string={vmp,imp,diodes:Number($('diodes').value),series:$('strings').value==='manual'?Number($('series').value):0};
+  if($('strings').value==='wired'){
+    if(!system.string)throw Error('Cần Vmp và Imp để tính string.');
+    system.string.wiring=$('string-wiring').value.split(';').map(group=>group.split('+').map(wire=>wire.split(',').map(id=>Number(id.trim()))));
+    const ids=system.string.wiring.flat(2);
+    if(ids.length!==Number($('energy-count').value))throw Error('Mỗi tấm phải xuất hiện đúng một lần trong sơ đồ string.');
+  }
+  return lastValidSystem=Energy.validateSystem(system);
+};
 globalThis.getStoredEnergySystem=()=>{try{return globalThis.readEnergySystem();}catch{return lastValidSystem;}};
 globalThis.applyEnergySystem=system=>{
   const valid=lastValidSystem=Energy.validateSystem(system);
+  if(!valid.string){
+    for(const id of ['Vmp','Imp','diodes','string-wiring'])$(id).value='';
+    $('strings').value='auto';
+    $('strings').onchange?.();
+  }
+  if(valid.string){
+    const spec=valid.string;
+    for(const [id,value] of Object.entries({Vmp:spec.vmp,Imp:spec.imp,strings:spec.wiring?"wired":spec.series?"manual":"auto",diodes:spec.diodes}))$(id).value=value;
+    $('string-wiring').value=spec.wiring?.map(group=>group.map(wire=>wire.join(',')).join(' + ')).join(' ; ') || '';
+    if(spec.series)$('series').value=spec.series;
+    $('strings').onchange?.();
+  }
   for(const [group,fields] of Object.entries(systemFields))for(const [key,id] of Object.entries(fields))$(id).value=valid[group][key];
 };
 globalThis.applyEnergySystem(Energy.defaultSystem());
@@ -187,7 +210,7 @@ function renderEnergyAnalysis(result, offset) {
   $('energy-chart').innerHTML=`<svg viewBox="0 0 640 250" role="img" aria-label="Công suất DC và AC trung bình trong từng khoảng giờ, chi tiết qua thanh chọn bên dưới"><g>${grid}${ticks}</g><polyline class="chart-dc" points="${series('dcKwh')}"/><polyline class="chart-ac" points="${series('kwh')}"/><g aria-hidden="true"><line id="energy-chart-cursor" class="chart-cursor" y1="30" y2="210"/><circle id="energy-chart-dot-dc" class="chart-dot chart-dot-dc" r="8"/><circle id="energy-chart-dot-ac" class="chart-dot chart-dot-ac" r="5"/></g></svg>`;
   const slider=$('energy-chart-hour');slider.max=Math.max(0,hours.length-1);slider.value=String(Math.max(0,hours.findIndex(h=>h.kwh>0)));
   const show=()=>{const h=hours[Number(slider.value)];if(!h)return;
-    $('energy-hourly').innerHTML=`<table><thead><tr><th>Tấm</th><th>MPPT</th><th>Diện tích có nắng TB</th><th>DC kWh</th><th>AC phân bổ kWh</th></tr></thead><tbody>${h.panels.map(p=>`<tr><td>${p.id}</td><td>${p.mppt}</td><td>${(p.litFraction*100).toFixed(1)}%</td><td>${p.dcKwh.toFixed(3)}</td><td>${p.acKwh.toFixed(3)}</td></tr>`).join('')}</tbody></table>`;
+    $('energy-hourly').innerHTML=`<table><thead><tr><th>Tấm</th><th>String / MPPT</th><th>Sky View Factor</th><th>Diện tích có nắng TB</th><th>DC kWh</th><th>AC phân bổ kWh</th></tr></thead><tbody>${h.panels.map(p=>`<tr><td>${p.id}</td><td>${p.string ? p.string+" / " : ""}${p.mppt}</td><td>${Number.isFinite(p.skyViewFactor)?(100*p.skyViewFactor).toFixed(0)+"%":"—"}</td><td>${(p.litFraction*100).toFixed(1)}%</td><td>${p.dcKwh.toFixed(3)}</td><td>${p.acKwh.toFixed(3)}</td></tr>`).join('')}</tbody></table>`;
     const px=x(Number(slider.value));
     $('energy-chart-cursor').setAttribute('x1',px);
     $('energy-chart-cursor').setAttribute('x2',px);

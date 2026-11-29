@@ -83,9 +83,20 @@ func TestDailyEnergyMigration(t *testing.T) {
 		t.Fatal("missing DNI should fail")
 	}
 }
+func annualFixture(in *annualInput) {
+	in.History.Year = 2025
+	for m := 0; m < 12; m++ {
+		hours := make([][2]float64, 24)
+		for h := 0; h < 24; h++ {
+			hours[h] = [2]float64{100, 60}
+		}
+		in.History.Months = append(in.History.Months, hours)
+	}
+}
 func TestAnnualEnergyEndpoint(t *testing.T) {
 	f := fixture(t)
-	in := annualInput{Year: 2026, AnnualPoa: 1600, Watts: 600, Location: f.Input.Location, System: f.Input.System, Scene: f.Input.Scene, Layouts: [][][4][3]float64{f.Input.Scene.Panels[:1], f.Input.Scene.Panels[1:2]}}
+	in := annualInput{Watts: 600, Location: f.Input.Location, System: f.Input.System, Scene: f.Input.Scene, Layouts: [][][4][3]float64{f.Input.Scene.Panels[:1], f.Input.Scene.Panels[1:2]}}
+	annualFixture(&in)
 	data, _ := json.Marshal(in)
 	req := httptest.NewRequest("POST", "/annual", bytes.NewReader(data))
 	w := httptest.NewRecorder()
@@ -94,17 +105,33 @@ func TestAnnualEnergyEndpoint(t *testing.T) {
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &totals) != nil || len(totals) != 2 {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	for i, v := range totals {
-		if math.Abs(v.AC-f.Annual[i].AC) > 1e-7 || math.Abs(v.Shade-f.Annual[i].Shade) > 1e-7 {
-			t.Fatalf("annual migration mismatch: %+v != %+v", v, f.Annual[i])
-		}
-		if math.Abs(v.Raw-960) > 1e-8 || v.AC <= 0 || v.AC > v.DC || v.ShadeFraction <= 0 {
+	for _, v := range totals {
+		if v.Year != 2025 || math.Abs(v.AnnualPoa-876) > 1e-8 || math.Abs(v.Raw-525.6) > 1e-7 || v.AC <= 0 || v.AC > v.DC || v.ShadeFraction <= 0 {
 			t.Fatalf("invalid annual energy: %+v", v)
 		}
 	}
 	if reflect.DeepEqual(totals[0], totals[1]) {
 		t.Fatal("distinct shading expected")
 	}
+	// Same total irradiance, but an entirely diffuse sky has no direct beam to shade.
+	for _, hours := range in.History.Months {
+		for h := range hours {
+			hours[h][1] = 0
+		}
+	}
+	data, _ = json.Marshal(in)
+	w = httptest.NewRecorder()
+	annualEnergy(w, httptest.NewRequest("POST", "/annual", bytes.NewReader(data)))
+	var diffuse []annualTotal
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &diffuse) != nil || len(diffuse) != len(totals) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	for i, v := range diffuse {
+		if v.Shade >= totals[i].Shade || v.Raw != totals[i].Raw {
+			t.Fatalf("unexpected diffuse result %+v, baseline %+v", v, totals[i])
+		}
+	}
+
 }
 func TestStorageAndROI(t *testing.T) {
 	hours := make([]energyHour, 24)
@@ -153,7 +180,8 @@ func TestEnergyHTTPContract(t *testing.T) {
 
 func TestCanceledAnnualEnergy(t *testing.T) {
 	f := fixture(t)
-	in := annualInput{Year: 2026, AnnualPoa: 1600, Watts: 600, Location: f.Input.Location, System: f.Input.System, Scene: f.Input.Scene, Layouts: [][][4][3]float64{f.Input.Scene.Panels}}
+	in := annualInput{Watts: 600, Location: f.Input.Location, System: f.Input.System, Scene: f.Input.Scene, Layouts: [][][4][3]float64{f.Input.Scene.Panels}}
+	annualFixture(&in)
 	body, _ := json.Marshal(in)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

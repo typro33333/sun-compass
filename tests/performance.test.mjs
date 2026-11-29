@@ -22,15 +22,15 @@ assert.equal(plain.headers.get('content-encoding'),null);assert.equal(await plai
 const logger={info(){},warn(){},error(){}};
 let resolveRedis;
 const visitors=createVisitorLogger({redis:{send:()=>new Promise(resolve=>{resolveRedis=resolve;})},log(){},warn(){},timeoutMs:1000});
-const handler=createHttpHandler({assets:new Map([['/','index.html'],['/sol-calculator','compass.html'],['/sol-calculator/','compass.html'],['/'+app,app],['/app.js',app]]),visitors,logger,fileResponse:serve});
+const handler=createHttpHandler({assets:new Map([['/','index.html'],['/solar-calculator','compass.html'],['/solar-calculator/','compass.html'],['/'+app,app],['/app.js',app]]),visitors,logger,fileResponse:serve});
 const page=await Promise.race([handler(new Request('https://test/')),new Promise((_,reject)=>{const timer=setTimeout(()=>reject(Error('HTML waited for Redis')),250);timer.unref();})]);
 assert.equal(page.status,200);assert.match(page.headers.get('set-cookie'),/sol_device_id=/);resolveRedis(1);
 for (const route of ['/sol-calculartor','/sol-calculartor/']) {
   const redirect = await handler(new Request('https://test'+route+'?lang=en'));
   assert.equal(redirect.status,308);
-  assert.equal(redirect.headers.get('location'),'/sol-calculator?lang=en');
+  assert.equal(redirect.headers.get('location'),'/solar-calculator?lang=en');
 }
-for (const route of ['/sol-calculator','/sol-calculator/']) {
+for (const route of ['/solar-calculator','/solar-calculator/']) {
   const response=await handler(new Request('https://test'+route,{method:'HEAD'}));
   assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'private, no-store');
 }

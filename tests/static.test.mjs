@@ -5,8 +5,8 @@ const html=fs.readFileSync(new URL('dist/compass.html',root),'utf8');
 const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
 assert.equal(new Set(ids).size,ids.length,'HTML IDs must be unique');
 const server=fs.readFileSync(new URL('server.js',root),'utf8');
-assert(server.includes("['/sol-calculator', 'compass.html']"));
-assert(server.includes("['/sol-calculator/', 'compass.html']"));
+assert(server.includes("['/solar-calculator', 'compass.html']"));
+assert(server.includes("['/solar-calculator/', 'compass.html']"));
 const scripts=[...html.matchAll(/<script src="([^"]+)"/g)].map(x=>x[1]);
 for(const file of [...scripts,'style.css','favicon.svg']){
   assert(fs.existsSync(new URL('dist/'+file,root)),`Missing asset ${file}`);
@@ -22,7 +22,7 @@ for(const script of scripts){
 assert(scripts.indexOf('forecast-client.js')<scripts.indexOf('app.js'));
 assert(scripts.indexOf('energy-ui.js')<scripts.indexOf('startup.js'));
 console.log('Static app checks passed: unique IDs, asset routes, DOM references and startup order.');
-for(const [route,file,contentId] of [['/system-sizing','system-sizing.html','sizing-form'],['/panel-dimensions','panel-dimensions.html','module-catalog-body']]) {
+for(const [route,file,contentId] of [['/privacy','privacy.html','share-activity'],['/system-sizing','system-sizing.html','sizing-form'],['/panel-dimensions','panel-dimensions.html','module-catalog-body']]) {
   const page=fs.readFileSync(new URL('dist/'+file,root),'utf8');
   assert(server.includes(`['${route}', '${file}']`));
   assert(server.includes(`['${route}/', '${file}']`));

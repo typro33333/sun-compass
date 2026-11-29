@@ -67,6 +67,7 @@
     const plannerRevision=globalThis.plannerLocationRevision;
     navigator.geolocation.getCurrentPosition(position => {
       if(request!==gpsRequest || plannerRevision!==globalThis.plannerLocationRevision)return;
+      globalThis.recordSolarActivity?.('gps_ready', position.coords);
       lat = position.coords.latitude;
       lon = position.coords.longitude;
       $('lat').value = lat.toFixed(4);

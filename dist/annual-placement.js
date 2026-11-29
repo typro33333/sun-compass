@@ -1,10 +1,6 @@
-// Annual POA is an explicit user scenario. The private worker evaluates each layout.
+// The gateway supplies historical irradiance for the roof location and orientation.
 (function(root) {
   const G=()=>root.PanelGeometry,E=()=>root.Energy;
-  function scenario({year,location,config,annualPoa}) {
-    if(!Number.isInteger(year)||year<1900||year>2100||!Number.isFinite(annualPoa)||annualPoa<=0||annualPoa>4000||!Number.isFinite(location?.lat)||Math.abs(location.lat)>90||!Number.isFinite(location.lon)||Math.abs(location.lon)>180||!Number.isFinite(location.offset)||location.offset< -12||location.offset>14)throw Error('Kịch bản bức xạ năm không hợp lệ.');
-    return {annualPoa,year,location:{...location},bearing:config.bearing,tilt:config.tilt};
-  }
   function valid(positions,c,spacing=.02) {
     const module=G().moduleFor(c.watts);
     // Inflate each footprint by half the gap on every side: conservative edge clearance too.
@@ -22,8 +18,8 @@
     // Normalize offsets in the draft only. Current layout stays untouched.
     const c={...config,x:0,z:0},manualPositions=positions.map(p=>({...p,x:p.x+config.x,z:p.z-config.z}));
     const {panels,...scene}=E().geometry(G().scene(c,manualPositions));
-    const evaluate=layouts=>E().calculate('annual',{
-      ...climate,watts:c.watts,system,scene,layouts:layouts.map(positions=>G().panelSurfaces(c,positions))
+    const evaluate=(layouts,singlePanel=false)=>E().calculate('annual',{
+      ...climate,watts:c.watts,system:singlePanel && system.string?.wiring ? {...system,string:{...system.string,wiring:undefined}} : system,scene,layouts:layouts.map(positions=>G().panelSurfaces(c,positions))
     },signal);
     const [manual]=await evaluate([manualPositions]);
     const spots=candidates(c,{spacing,step});
@@ -34,7 +30,7 @@
     const ranking=[];
     for(let start=0;start<spots.length;start+=24){
       const chunk=spots.slice(start,start+24);
-      const values=await evaluate(chunk.map(position=>[position]));
+      const values=await evaluate(chunk.map(position=>[position]),true);
       chunk.forEach((position,i)=>ranking.push({position,...values[i]}));
       yield {completed:ranking.length,total:spots.length};
     }
@@ -53,8 +49,8 @@
       yield {completed:spots.length,total:spots.length};
     }
     if(!best)throw Error('Chưa tìm được bố trí đủ số tấm và khoảng cách yêu cầu. Giảm khoảng cách hoặc tăng kích thước mái.');
-    return {config:c,positions:best.positions.map(p=>({...p})),manual,proposed:best.value,ranking,spacing,step,year:climate.year,annualPoa:climate.annualPoa};
+    return {config:c,positions:best.positions.map(p=>({...p})),manual,proposed:best.value,ranking,spacing,step,year:manual.year,annualPoa:manual.annualPoa};
   }
-  root.AnnualPlacement={scenario,candidates,valid,propose};
+  root.AnnualPlacement={candidates,valid,propose};
   if (typeof module !== 'undefined') module.exports = root.AnnualPlacement;
 })(typeof window !== 'undefined' ? window : globalThis);

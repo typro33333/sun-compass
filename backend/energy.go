@@ -14,6 +14,7 @@ type energyInverter struct {
 	MpptCount                                                           int
 }
 type energySystem struct {
+	String   *stringSpec
 	Losses   map[string]float64
 	Inverter energyInverter
 }
@@ -21,6 +22,9 @@ type energySystem struct {
 var lossOrder = []string{"temperature", "wiring", "soiling", "other"}
 
 func (s energySystem) validate(watts float64, panels int) error {
+	if sp := s.String; sp != nil && (sp.Vmp <= 0 || sp.Vmp > 150 || sp.Imp <= 0 || sp.Imp > 100 || sp.Series < 0 || sp.Series > 30 || sp.Diodes < 0 || sp.Diodes > 6 || !sp.validWiring(panels, s.Inverter.MpptCount)) {
+		return errors.New("Thông số string không hợp lệ.")
+	}
 	v := s.Inverter
 	if watts < 100 || watts > 1000 || panels < 1 || panels > 30 {
 		return errors.New("Bố trí pin không hợp lệ.")
@@ -64,12 +68,14 @@ type energyInput struct {
 	Planning   *planningScenario
 }
 type energyPanel struct {
-	ID    int     `json:"id"`
-	MPPT  int     `json:"mppt"`
-	DC    float64 `json:"dcKwh"`
-	AC    float64 `json:"acKwh"`
-	Shade float64 `json:"shadeLossKwh"`
-	Lit   float64 `json:"litFraction"`
+	SkyView float64 `json:"skyViewFactor"`
+	ID      int     `json:"id"`
+	String  int     `json:"string,omitempty"`
+	MPPT    int     `json:"mppt"`
+	DC      float64 `json:"dcKwh"`
+	AC      float64 `json:"acKwh"`
+	Shade   float64 `json:"shadeLossKwh"`
+	Lit     float64 `json:"litFraction"`
 }
 type energyHour struct {
 	Time     int64         `json:"time"`
@@ -117,6 +123,9 @@ func integrateStep(in *energyInput, out *energyResult, row *energyHour, gti, dni
 	beam := in.Watts * math.Min(gti, math.Max(0, dni*exposure.Incidence)) / 1e6
 	for p, cell := range exposure.Panels {
 		shade := beam * (1 - cell.LitFraction)
+		if len(in.Scene.sky) > p {
+			shade += (raw - beam) * (1 - in.Scene.sky[p])
+		}
 		dc := raw - shade
 		out.Raw += raw * dt
 		out.Shade += shade * dt
@@ -133,18 +142,33 @@ func integrateStep(in *energyInput, out *energyResult, row *energyHour, gti, dni
 		tracker[p%inv.MpptCount] += dc
 		power[p] = dc
 	}
-	limit := 0.0
-	if inv.OperatingV >= inv.MpptMinV && inv.OperatingV <= inv.MpptMaxV {
-		limit = inv.OperatingV * inv.MpptMaxA / 1000
-	}
 	admitted := 0.0
-	for i, total := range tracker[:inv.MpptCount] {
-		accepted := math.Min(total, limit)
-		admitted += accepted
-		row.MPPT += (total - accepted) * dt
-		out.MPPT += (total - accepted) * dt
-		if total > 0 {
-			tracker[i] = accepted / total
+	if in.System.String != nil {
+		accepted := stringPower(in, exposure, power, raw, beam, row)
+		for i := range exposure.Panels {
+			loss := (power[i] - accepted[i]) * dt
+			row.MPPT += loss
+			out.MPPT += loss
+			admitted += accepted[i]
+			power[i] = accepted[i]
+		}
+	} else {
+		limit := 0.0
+		if inv.OperatingV >= inv.MpptMinV && inv.OperatingV <= inv.MpptMaxV {
+			limit = inv.OperatingV * inv.MpptMaxA / 1000
+		}
+
+		for i, total := range tracker[:inv.MpptCount] {
+			accepted := math.Min(total, limit)
+			admitted += accepted
+			row.MPPT += (total - accepted) * dt
+			out.MPPT += (total - accepted) * dt
+			if total > 0 {
+				tracker[i] = accepted / total
+			}
+		}
+		for i := range exposure.Panels {
+			power[i] *= tracker[i%inv.MpptCount]
 		}
 	}
 	before := admitted * inv.Efficiency / 100
@@ -156,7 +180,7 @@ func integrateStep(in *energyInput, out *energyResult, row *energyHour, gti, dni
 	row.AC += ac * dt
 	if admitted > 0 {
 		for i := range row.Panels {
-			row.Panels[i].AC += ac * dt * power[i] * tracker[i%inv.MpptCount] / admitted
+			row.Panels[i].AC += ac * dt * power[i] / admitted
 		}
 	}
 }
@@ -168,6 +192,9 @@ func forecastEnergy(ctx context.Context, in *energyInput) (energyResult, *weathe
 		return out, nil, errors.New("Thiếu hình học mô phỏng.")
 	}
 	if err := in.System.validate(in.Watts, count); err != nil {
+		return out, nil, err
+	}
+	if err := in.Scene.prepareVisibility(ctx); err != nil {
 		return out, nil, err
 	}
 	if len(h.Time) == 0 || len(h.Time) > 144 || in.End <= in.Start || in.End-in.Start > 86400 || in.Start < -2208988800 || in.End > 4165516800 {
@@ -194,7 +221,11 @@ func forecastEnergy(ctx context.Context, in *energyInput) (energyResult, *weathe
 		}
 		row := energyHour{Time: t, Duration: float64(to-from) / 3600, Panels: make([]energyPanel, count)}
 		for p := range row.Panels {
-			row.Panels[p] = energyPanel{ID: p + 1, MPPT: p%in.System.Inverter.MpptCount + 1}
+			skyView := 1.0
+			if len(in.Scene.sky) > p {
+				skyView = in.Scene.sky[p]
+			}
+			row.Panels[p] = energyPanel{SkyView: skyView, ID: p + 1, MPPT: p%in.System.Inverter.MpptCount + 1}
 		}
 		covered += to - from
 		out.Irradiation += gti / 1000 * row.Duration

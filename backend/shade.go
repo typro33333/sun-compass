@@ -12,11 +12,14 @@ import (
 // Panel vertices use world coordinates. Convex occluder planes use house-local
 // coordinates, matching the scene geometry sent by the arrangement editor.
 type ExposureScene struct {
-	House   float64         `json:"house"`
-	Bearing float64         `json:"bearing"`
-	Tilt    float64         `json:"tilt"`
-	Panels  [][4][3]float64 `json:"panels"`
-	Volumes [][][4]float64  `json:"volumes"`
+	GeometryShading bool `json:"geometryShading"`
+	moduleBlockers  [][][4]float64
+	sky             []float64
+	House           float64         `json:"house"`
+	Bearing         float64         `json:"bearing"`
+	Tilt            float64         `json:"tilt"`
+	Panels          [][4][3]float64 `json:"panels"`
+	Volumes         [][][4]float64  `json:"volumes"`
 }
 type PanelExposure struct {
 	Cells       []bool  `json:"cells"`
@@ -125,7 +128,7 @@ func (s ExposureScene) expose(ctx context.Context, sun SunPosition, grid int, pa
 	ray = houseLocal(ray, cos, sin)
 	var shadow [][]rayPlane
 	if out.Incidence > 1e-12 {
-		for _, v := range s.Volumes {
+		for _, v := range append(append([][][4]float64{}, s.Volumes...), s.moduleBlockers...) {
 			planes := make([]rayPlane, len(v))
 			for j, p := range v {
 				planes[j] = rayPlane{p, p[0]*ray[0] + p[1]*ray[1] + p[2]*ray[2]}
@@ -146,7 +149,10 @@ func (s ExposureScene) expose(ctx context.Context, sun SunPosition, grid int, pa
 				v[k] -= origin[k]
 			}
 			possible := make([][]rayPlane, 0, len(shadow))
-			for _, volume := range shadow {
+			for index, volume := range shadow {
+				if index == len(s.Volumes)+i || len(volume) == 0 {
+					continue
+				}
 				if mayShade(origin, u, v, volume) {
 					possible = append(possible, volume)
 				}
@@ -199,6 +205,9 @@ func shade(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if q.Scene.GeometryShading {
+		q.Scene.moduleBlockers = q.Scene.modulePlanes()
+	}
 	out, err := q.Scene.expose(r.Context(), *q.Sun, 6, true)
 	if err != nil {
 		return

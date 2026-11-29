@@ -18,7 +18,7 @@
   }
   function locate(){
     if(!navigator.geolocation){message('Trình duyệt không hỗ trợ GPS.');return;}
-    navigator.geolocation.getCurrentPosition(({coords})=>{location={lat:coords.latitude,lon:coords.longitude};update();},
+    navigator.geolocation.getCurrentPosition(({coords})=>{globalThis.recordSolarActivity?.("gps_ready",coords);location={lat:coords.latitude,lon:coords.longitude};update();},
       ()=>message('Cho phép vị trí để xem giờ mặt trời mọc và lặn.'),{maximumAge:600000,timeout:12000});
   }
   get('sun-location').onclick=locate;

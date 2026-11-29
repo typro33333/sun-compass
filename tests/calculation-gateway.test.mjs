@@ -9,6 +9,7 @@ let now=0,writes=0,hits=0;
 const redis={
   async send(command,[key,value,policy,seconds]){
     if(command==='GET'){
+      if(key.startsWith('sol:history:'))return JSON.stringify({year:2025,months:Array.from({length:12},()=>Array.from({length:24},(_,h)=>[h===12?1000:0,0]))});
       const cached=values.get(key);
       if(cached && cached.expires>now){hits++;return cached.value;}
       values.delete(key);
@@ -77,6 +78,15 @@ try {
   const shaded=await calculate('shade',{scene:{...scene,volumes:[overhang]},sun});
   assert.equal(shaded.panels[0].litFraction,.5);assert.equal(shaded.panels[0].cells.filter(Boolean).length,18);
 
+  const geometry=await import('../dist/panel-geometry.js');
+  const energy=await import('../dist/energy.js');
+  const roof={width:8,length:10,watts:600,count:1,roof:0,bearing:35,tilt:0,floors:0,x:0,z:0,house:35,left:0,right:0,leftRoof:0,rightRoof:0};
+  for(const type of ['tree','tank','antenna']){
+    const rendered=geometry.default.scene({...roof,obstacles:[{type,x:.095,z:.199}]},[{x:0,z:0}]);
+    const actual=await calculate('shade',{scene:energy.default.geometry(rendered),sun});
+    assert.ok(actual.panels[0].litFraction<1,type+' must shade the rendered panel');
+  }
+
   // One hour of measured GTI, one horizontal 600 W panel, no losses. The
   // 0.4 kW inverter clips 0.6 kW at full irradiation but not at half.
   const end=Date.parse('2026-03-20T12:00:00Z')/1000;
@@ -91,7 +101,7 @@ try {
   assert.equal((await post('energy',{...forecast,hourly:{time:[end]}})).status,422);
 
   const annual=await calculate('annual',{year:2026,annualPoa:1600,watts:600,location,system,scene,layouts:[panels]});
-  assert.equal(annual.length,1);closeTo(annual[0].rawDcKwh,960);closeTo(annual[0].acKwh,960);closeTo(annual[0].shadeLossKwh,0);
+  assert.equal(annual.length,1);closeTo(annual[0].rawDcKwh,219);closeTo(annual[0].acKwh,219);closeTo(annual[0].shadeLossKwh,0);
   const request={date:'2026-03-20',location,config:{...scene,width:8,length:10,house:0,tilt:85,bearing:90,x:0,z:0,floors:1,roof:0},
     module:{width:1,length:2},outline:[[-4,-5],[4,-5],[4,5],[-4,5]],positions:[{x:0,z:0,rotation:0}],volumes:[]};
   const optimum=await calculate('recommend',request);

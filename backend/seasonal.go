@@ -19,6 +19,13 @@ func seasonal(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid radiation history", 422)
 		return
 	}
+	if !input.Scene.Validate() {
+		http.Error(w, "Invalid geometry", 422)
+		return
+	}
+	if err := input.Scene.prepareVisibility(r.Context()); err != nil {
+		return
+	}
 	var avoided float64
 	for m, hours := range input.History.Months {
 		if len(hours) != 24 {

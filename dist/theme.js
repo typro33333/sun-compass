@@ -26,3 +26,19 @@
     });
   });
 })();
+
+(() => {
+  const key = 'sol-share-activity';
+  function enabled() {
+    try { return localStorage.getItem(key) === 'yes'; } catch { return false; }
+  }
+  globalThis.recordSolarActivity = (event, coords) => {
+    if (!enabled()) return;
+    const data = { event };
+    if (coords) {
+      data.latitude = Number(coords.latitude.toFixed(2));
+      data.longitude = Number(coords.longitude.toFixed(2));
+    }
+    fetch('/api/activity', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) }).catch(() => {});
+  };
+})();

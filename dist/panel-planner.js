@@ -46,10 +46,16 @@
   }
   let gpu=null,faceCache;
   if((navigator.gpu && globalThis.isSecureContext) || globalThis.WebGL2RenderingContext){
-    const path=canvas.getAttribute('data-renderer');
-    import(new URL(path,document.baseURI).href).then(module=>module.createRoofRenderer(()=>{
-      gpu?.dispose();gpu=null;scheduleRender();
-    })).then(renderer=>{gpu=renderer;scheduleRender();}).catch(()=>{});
+    const loadRenderer=()=>{
+      const path=canvas.getAttribute('data-renderer');
+      import(new URL(path,document.baseURI).href).then(module=>module.createRoofRenderer(()=>{
+        gpu?.dispose();gpu=null;scheduleRender();
+      })).then(renderer=>{gpu=renderer;scheduleRender();}).catch(()=>{});
+    };
+    if(globalThis.IntersectionObserver){
+      const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();loadRenderer();}});
+      observer.observe(canvas);
+    }else canvas.addEventListener("pointerdown",loadRenderer,{once:true});
   }
   function getPositions(count,automatic=false) {
     const c=configuration();
@@ -168,6 +174,7 @@
     saveState();
   });
   $('energy-reserve').addEventListener('change',saveState);
+  for(const id of ['Vmp','Imp','series','strings','string-wiring','diodes'])$(id).addEventListener('change',saveState);
   for(const side of ['left','right']) $('neighbor-'+side+'-add').onclick=()=>{controls[side].value=Math.min(5,Number(controls[side].value)+1);labels();render();};
   $('panel-add').onclick=()=>openLayout('add');
   $('panel-remove').onclick=()=>openLayout();
@@ -176,7 +183,7 @@
   $('floor-add').onclick = () => { controls.floors.value = Math.min(3,Number(controls.floors.value)+1); labels();render(); };
   let pendingPlacement=null,placementRun=0,annualController;
   const previewDialog=$('placement-preview');
-  const placementKey=()=>simulationKey()+JSON.stringify(['inverter-ac','inverter-pv','inverter-efficiency','mppt-count','mppt-min','mppt-max','mppt-current','mppt-operating','loss-temperature','loss-wiring','loss-soiling','loss-other','placement-poa','placement-gap'].map(id=>$(id).value));
+  const placementKey=()=>JSON.stringify([lat,lon])+simulationKey()+JSON.stringify(['inverter-ac','inverter-pv','inverter-efficiency','mppt-count','mppt-min','mppt-max','mppt-current','mppt-operating','loss-temperature','loss-wiring','loss-soiling','loss-other','placement-gap','Vmp','Imp','diodes','series','strings','string-wiring'].map(id=>$(id).value));
   function planSvg(c,positions) {
     const polygons=G.individualPanels(positions.map(p=>({...p,x:p.x+c.x,z:p.z-c.z})),c.bearing-c.house,0,0,G.moduleFor(c.watts));
     return `<svg viewBox="${-c.width/2-.3} ${-c.length/2-.3} ${c.width+.6} ${c.length+.6}" role="img" aria-label="Bố trí trên mái"><polygon points="${G.roofOutline(c).map(([x,z])=>[-x,-z].join(',')).join(' ')}" fill="#dde8df"/>${polygons.map((p,i)=>`<polygon points="${p.map(v=>(-v[0])+','+(-v[2])).join(' ')}" fill="#235878" stroke="#99c9d2" stroke-width=".03"/><text x="${-(positions[i].x+c.x)}" y="${-(positions[i].z-c.z)}" text-anchor="middle" fill="white" font-size=".28">${i+1}</text>`).join('')}</svg>`;
@@ -207,8 +214,8 @@
     $('placement-ranking').innerHTML='';$('placement-preview-status').textContent='Đang đánh giá kịch bản bức xạ năm…';previewDialog.showModal();
     try {
       if(!locationReady)throw Error('Cần vị trí trước khi đánh giá năm.');
-      const annualPoa=Number($('placement-poa').value),spacing=Number($('placement-gap').value),year=Number($('date').value.slice(0,4));
-      const climate=AnnualPlacement.scenario({year,location:{lat,lon,offset},config:c,annualPoa});
+      const spacing=Number($('placement-gap').value);
+      const climate={location:{lat,lon,offset}};
       const iterator=AnnualPlacement.propose({config:c,positions,system:globalThis.readEnergySystem(),scenario:climate,spacing,step:1,signal:controller.signal});
       let next;
       do {
@@ -218,7 +225,7 @@
         if(key!==placementKey())throw Error('Cấu hình đã thay đổi. Hãy tạo đề xuất mới.');
       }while(!next.done);
       const result=next.value,fmt=v=>v.toFixed(1);
-      previewPlacement(result.config,result.positions,`Kịch bản ${year}: ${annualPoa} kWh/m²/năm trên mặt pin, không phải dự báo thời tiết năm. Hiện tại: AC ${fmt(result.manual.acKwh)} kWh/năm, tổn thất bóng che ${fmt(result.manual.shadeLossKwh)} kWh DC. Đề xuất: AC ${fmt(result.proposed.acKwh)} kWh/năm, tổn thất bóng che ${fmt(result.proposed.shadeLossKwh)} kWh DC. Chênh lệch AC ${fmt(result.proposed.acKwh-result.manual.acKwh)} kWh/năm. Khoảng cách tối thiểu ${spacing} m. Giữ hướng/nghiêng hiện tại; 12 ngày đại diện, lưới ứng viên 1 m.`,()=>{
+      previewPlacement(result.config,result.positions,`Open-Meteo ${result.year} · ${fmt(result.annualPoa)} kWh/m²/năm. Hiện tại: AC ${fmt(result.manual.acKwh)} kWh/năm, tổn thất bóng che ${fmt(result.manual.shadeLossKwh)} kWh DC. Đề xuất: AC ${fmt(result.proposed.acKwh)} kWh/năm, tổn thất bóng che ${fmt(result.proposed.shadeLossKwh)} kWh DC. Chênh lệch AC ${fmt(result.proposed.acKwh-result.manual.acKwh)} kWh/năm. Khoảng cách tối thiểu ${spacing} m. Giữ hướng/nghiêng hiện tại; 12 ngày đại diện, lưới ứng viên 1 m.`,()=>{
         placedPanels=result.positions.map(p=>({...p}));controls.x.value=controls.z.value=0;manual();labels();render();globalThis.invalidateSolarPrediction?.();
         $('panel-advice').textContent='Đã áp dụng bố trí từ kịch bản năm sau khi xác nhận. Bấm tính để cập nhật dự báo hôm nay.';
       });
@@ -255,10 +262,10 @@
       $('energy-result').hidden=true; $('energy-preview').hidden=true;
       $('energy-status').textContent='Đã áp dụng gợi ý theo mô phỏng. Bấm tính để cập nhật sản lượng.';
       const gain=best.baseline>0?`Chỉ số đón nắng hình học tăng khoảng ${Math.max(0,(best.score/best.baseline-1)*100).toFixed(1)}% so với cấu hình trước. `:'';
-      $('panel-advice').textContent=`Đã áp dụng gợi ý ${annual?'năm '+year:'ngày '+$('date').value}: hướng ${best.bearing}° từ Bắc, nghiêng ${best.tilt}°. ${layout?'Đã tự xếp từng tấm trên mái, so sánh bố trí gom cụm và rời rạc để tránh bóng che; áp dụng phương án tốt nhất tìm được.':'Giữ vị trí từng tấm;'} đã xét hướng nhà, mái và các vật cản trong mô phỏng. ${gain}${annual?'Lấy mẫu 12 ngày giữa tháng, gia quyền theo số ngày từng tháng; ':''}Bước thời gian 30 phút, tìm góc thô rồi tinh chỉnh 5°, kiểm tra 36 ô/tấm. Đây là ước tính hình học, chưa xét thời tiết hoặc bóng che giữa các tấm; không phải mức tăng kWh.`;
+      $('panel-advice').textContent=`Đã áp dụng gợi ý ${annual?'năm '+year:'ngày '+$('date').value}: hướng ${best.bearing}° từ Bắc, nghiêng ${best.tilt}°. ${layout?'Đã tự xếp từng tấm trên mái, so sánh bố trí gom cụm và rời rạc để tránh bóng che; áp dụng phương án tốt nhất tìm được.':'Giữ vị trí từng tấm;'} đã xét hướng nhà, mái và các vật cản trong mô phỏng. ${gain}${annual?'Lấy mẫu 12 ngày giữa tháng, gia quyền theo số ngày từng tháng; ':''}Bước thời gian 30 phút, tìm góc thô rồi tinh chỉnh 5°, kiểm tra 36 ô/tấm. Đây là ước tính hình học, đã xét bóng giữa các tấm và chưa xét thời tiết; không phải mức tăng kWh.`;
       const why=best.explanation;
       const improvement=best.baseline>0?`${Math.max(0,(best.score/best.baseline-1)*100).toFixed(1)}%`:'từ mức không đón được nắng trực tiếp';
-      $('panel-explanation-text').textContent=`Với mái ${c.width} × ${c.length} m và ${c.count} tấm, phương án chọn hướng ${best.bearing}° và nghiêng ${best.tilt}° vì đạt chỉ số đón nắng tốt nhất trong các phương án đã thử ${annual?'qua 12 ngày đại diện cho các tháng trong năm':'trong ngày đang chọn'}. ${why.moved?`Đã chuyển ${why.moved} tấm để sử dụng các vùng mái thuận lợi hơn.`:'Giữ vị trí các tấm vì chưa tìm thấy cách dịch chuyển tốt hơn.'} ${why.neighbors?`Phần đón nắng bị nhà bên che (có gia quyền theo góc nắng) thay đổi từ ${(why.beforeShade*100).toFixed(1)}% thành ${(why.afterShade*100).toFixed(1)}%.`:'Mô hình hiện tại không có nhà bên gây bóng che; lựa chọn chủ yếu dựa vào hướng và độ nghiêng.'} ${best.score>best.baseline+1e-9?`Chỉ số đón nắng tăng ${improvement}.`:'Chưa tìm được phương án có chỉ số cao hơn cấu hình hiện tại.'} Các tấm được giữ trong mép mái và không chồng nhau. Đây là so sánh hình học, không phải mức tăng điện năng; chưa tính thời tiết, bóng giữa các tấm và lối đi bảo trì.`;
+      $('panel-explanation-text').textContent=`Với mái ${c.width} × ${c.length} m và ${c.count} tấm, phương án chọn hướng ${best.bearing}° và nghiêng ${best.tilt}° vì đạt chỉ số đón nắng tốt nhất trong các phương án đã thử ${annual?'qua 12 ngày đại diện cho các tháng trong năm':'trong ngày đang chọn'}. ${why.moved?`Đã chuyển ${why.moved} tấm để sử dụng các vùng mái thuận lợi hơn.`:'Giữ vị trí các tấm vì chưa tìm thấy cách dịch chuyển tốt hơn.'} ${why.neighbors?`Phần đón nắng bị che (có gia quyền theo góc nắng) thay đổi từ ${(why.beforeShade*100).toFixed(1)}% thành ${(why.afterShade*100).toFixed(1)}%.`:'Mô hình hiện tại không có nhà bên gây bóng che; lựa chọn chủ yếu dựa vào hướng và độ nghiêng.'} ${best.score>best.baseline+1e-9?`Chỉ số đón nắng tăng ${improvement}.`:'Chưa tìm được phương án có chỉ số cao hơn cấu hình hiện tại.'} Các tấm được giữ trong mép mái và không chồng nhau. Đây là so sánh hình học, không phải mức tăng điện năng; chưa tính thời tiết và lối đi bảo trì.`;
       $('panel-explanation').hidden=false;$('panel-explanation').open=true;
       recommendationKey=simulationKey();
       labels();render();
@@ -291,7 +298,14 @@
       const size=Math.floor(c.count/trackers)+(m<c.count%trackers?1:0);
       groups.push(positions.slice(cursor,cursor+size));cursor+=size;
     }
-    const rowPositions=Array.from({length:c.count},(_,i)=>groups[i%trackers][Math.floor(i/trackers)]);
+    const rowPositions=system.string ? positions : Array.from({length:c.count},(_,i)=>groups[i%trackers][Math.floor(i/trackers)]);
+    if(system.string){
+      const longest=Math.max(1,Math.floor(system.inverter.mpptMaxV/system.string.vmp));
+      const series=system.string.series || Math.ceil(c.count/Math.ceil(c.count/longest));
+      groups.forEach(group=>group.length=0);
+      if(system.string.wiring)system.string.wiring.forEach((wires,i)=>wires.flat().forEach(id=>groups[i].push(positions[id-1])));
+      else positions.forEach((position,index)=>groups[Math.floor(index/series)%trackers].push(position));
+    }
     suggestionDialog.close();$('placement-ranking').innerHTML='';
     previewPlacement({...c,bearing:c.house,x:0,z:0},rowPositions,`Xếp ${c.count} tấm thẳng theo ${trackers} nhóm MPPT. Đổi hướng pin thành ${c.house}°, giữ nghiêng ${c.tilt}°. Bấm Áp dụng nếu đồng ý.`,()=>{
     placedPanels=rowPositions;
@@ -354,9 +368,8 @@
     $('shade-retry').hidden=true;
     entry.timer=setTimeout(async()=>{
       try{
-        const {house,bearing,tilt}=scene.config;
         const response=await fetch('/api/calc/shade',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.any([entry.controller.signal,AbortSignal.timeout(12000)]),
-          body:JSON.stringify({scene:{house,bearing,tilt,panels:scene.modules,volumes:scene.volumes},sun})});
+          body:JSON.stringify({scene:Energy.geometry(scene),sun})});
         if(!response.ok)throw Error('Shade unavailable');
         const sample=await response.json();
         if(entry!==lightingCache)return;

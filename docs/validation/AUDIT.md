@@ -56,11 +56,9 @@ Phân biệt **PV DC lắp đặt vượt giới hạn tiếp nhận inverter** 
 
 Test integration có phản hồi cũ về sau phản hồi mới, geometry đổi không sự kiện, các trường inverter/hao hụt phát input làm stale, góc form không đồng bộ, import/reload và thay nhà bên. Camera, theme và thời điểm mô phỏng không phải cấu hình dự báo hôm nay, nên không bắt tính lại chỉ vì các thao tác đó.
 
-## Prototype bố trí năm
+## Bố trí theo sản lượng năm
 
-Mở **Gợi ý → Prototype bố trí theo kWh/năm → So sánh bố trí theo năm**. Nhập bức xạ trên mặt pin (mặc định 1.600 kWh/m²/năm là giả định, không phải dữ liệu địa điểm) và khe tối thiểu (mặc định 0.02 m).
-
-`AnnualPlacement.scenario` tạo 12 ngày giữa tháng, gia quyền số ngày tháng (cả năm nhuận); dạng bức xạ theo độ cao nắng, tỷ trọng trực tiếp/tán xạ giả định 80/20 trước chiếu lên mặt pin, chuẩn hóa đúng tổng POA người dùng nhập. Dữ liệu này đi qua nguyên công thức `Energy.estimateSystem`. Contract `scenario.days` là các block `{hourly,start,end,weight}`; có thể thay bằng dữ liệu năm thực ở bước phát triển tiếp theo nhưng UI chưa nhập TMY.
+Mở **Gợi ý → Bố trí theo sản lượng năm → So sánh bố trí theo năm** và chọn khoảng cách tối thiểu giữa các tấm. Gateway tải GTI theo hướng/nghiêng và DNI tại tọa độ mái, lấy trung bình từng giờ UTC cho từng tháng. Go dùng bốn bước 15 phút trong mỗi giờ của ngày đại diện, gia quyền theo số ngày thực tế của tháng và trả cả năm dữ liệu lẫn tổng bức xạ trên mặt pin.
 
 `candidates` sinh tâm tấm trên lưới 1 m cho hai tư thế ngang/dọc, bổ sung vị trí thủ công và bố trí pack hiện hữu. Footprint được nới kích thước để chừa khe, đồng thời bảo thủ chừa khe/2 tại mép mái. Tôn trọng số tấm yêu cầu và trần 30; không tự giảm số tấm trong prototype nếu không đủ chỗ.
 

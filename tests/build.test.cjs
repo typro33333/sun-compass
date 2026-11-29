@@ -59,7 +59,7 @@ const context = { document:{ body:node('body'),documentElement:node('html'),cook
     }
     if(url==='/api/calc/annual'){
       const {layouts}=JSON.parse(init.body);
-      return Response.json(layouts.map(layout=>({acKwh:layout.length*800,dcKwh:layout.length*850,shadeLossKwh:20,shadeFraction:.02})));
+      return Response.json(layouts.map(layout=>({year:2025,annualPoa:1600,acKwh:layout.length*800,dcKwh:layout.length*850,shadeLossKwh:20,shadeFraction:.02})));
     }
     if(url==='/api/calc/shade' && shadeAvailable){
       const {scene}=JSON.parse(init.body);
@@ -73,10 +73,28 @@ const context = { document:{ body:node('body'),documentElement:node('html'),cook
     return Response.json({error:'mock unavailable'},{status:503});
   },
 };
+let visibility,rendererReads=0,disconnected=false;
+context.WebGL2RenderingContext=class {};
+context.IntersectionObserver=class {
+  constructor(callback){visibility=callback;}
+  observe(canvas){assert.equal(canvas,node('panel-canvas'));}
+  disconnect(){disconnected=true;}
+};
+const canvasNode=node('panel-canvas'), getAttribute=canvasNode.getAttribute.bind(canvasNode);
+canvasNode.getAttribute=key=>{
+  if(key==='data-renderer'){rendererReads++;return gpu;}
+  return getAttribute(key);
+};
+context.document.baseURI='https://example.test/';
+context.URL=Object.assign(class extends URL {},context.URL);
 context.window=context;
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(root,'dist',find('theme')),'utf8'),context);
 vm.runInContext(pathname==='/sun-compass'?fs.readFileSync(path.join(root,'dist',find('compass')),'utf8'):bundle,context);
+if(pathname==='/solar-calculator'){
+  visibility([{isIntersecting:false}]);assert.equal(rendererReads,0);
+  visibility([{isIntersecting:true}]);assert.equal(rendererReads,1);assert(disconnected);
+}else assert.equal(visibility,undefined);
 if(reloadOnly) {
   const saved=JSON.parse(prior);
   assert.equal(gpsSuccess,undefined,'Saved simulation location must survive instead of being overwritten by startup GPS');
@@ -107,7 +125,7 @@ assert.match(node('rise-time').textContent,/\d{2}:\d{2}/);
 assert.match(node('set-time').textContent,/\d{2}:\d{2}/);
 node('time').input({target:{value:'600'}});
 assert.equal(node('selected-time').textContent,'10:00');
-if (pathname === '/sol-calculator') {
+if (pathname === '/solar-calculator') {
   assert.equal(node('panel-planner').hidden,false);
   const localMinutes=id=>node(id).textContent.split(':').reduce((h,m)=>60*h+Number(m),0);
   node('time').input({target:{value:(localMinutes('rise-time')+localMinutes('set-time'))/2}});
@@ -363,7 +381,7 @@ if (pathname === '/sol-calculator') {
   assert.equal(rowsState.positions.length,2,'Row layout keeps all panels');
   assert.match(node('panel-explanation-text').textContent,/MPPT 1: 1 tấm; MPPT 2: 1 tấm/);
   assert.equal(node('panel-suggestion-dialog').open,false);
-  node('placement-poa').value='1600';node('placement-gap').value='0.02';
+  node('placement-gap').value='0.02';
   const beforeAnnual=storage.get('sol-planner-v1');
   await node('panel-suggestion-annual').onclick();
   assert.equal(storage.get('sol-planner-v1'),beforeAnnual,'Annual search leaves current layout unchanged');
@@ -389,7 +407,7 @@ return storage;
 }
 (async()=>{
 await checkPage('/sun-compass');
-const storage=await checkPage('/sol-calculator');
-await checkPage('/sol-calculator',storage,true);
+const storage=await checkPage('/solar-calculator');
+await checkPage('/solar-calculator',storage,true);
 console.log('Production bundle checks passed: startup, simulation reload, canceled drafts, scene recommendations, stale-result rejection and time slider.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

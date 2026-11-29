@@ -11,11 +11,19 @@
   const watts=get('energy-watts'),model=get('model');
   function syncModel(){
     displayedWatts=watts.value;
-    const row=ratings[watts.value];
-    if(model.value!==watts.value)model.value='auto';
+    let spec=model.selectedOptions?.[0]?.dataset;
+    if (model.value!==watts.value && spec?.watts!==watts.value) {
+      model.value='auto';
+      spec=null;
+    }
+    const row=spec?.watts ? [spec.voc,spec.vmp,spec.isc,spec.imp] : ratings[watts.value];
     ['Voc','Vmp','Isc','Imp'].forEach((key,i)=>get(key).value=row?row[i]:'');
-    get('pmax').value=row?-.29:'';get('degrade').value=row ? 0.4 : '';
-    get('nmot').value=get('diodes').value='';
+    get('pmax').value=spec?.pmax ?? (row ? -.29 : '');
+    get('degrade').value=spec?.degrade ?? (row && !spec?.watts ? 0.4 : '');
+    get('pv-sheet').hidden=!spec?.source;
+    if(spec?.source)get('pv-sheet').href=spec.source;
+    get('nmot').value=spec?.nmot ?? '';
+    get('diodes').value=spec?.diodes ?? '';
   }
   let displayedWatts=watts.value;
   function level(value){
@@ -31,10 +39,34 @@
   },true);
   watts.addEventListener('change',syncModel);watts.addEventListener('input',syncModel);
   model.onchange=()=>{
-    if(model.value!=='auto'){watts.value=model.value;watts.dispatchEvent(new Event('input',{bubbles:true}));}
+    if(model.value!=='auto'){watts.value=model.selectedOptions?.[0]?.dataset.watts || model.value;watts.dispatchEvent(new Event('input',{bubbles:true}));}
     syncModel();
   };
-  get('strings').onchange=()=>get('series').parentElement.hidden=get('strings').value!=='manual';
+  function applyPreset(values) {
+    for (const [id,value] of Object.entries(values)) {
+      const field=get(id);
+      field.value=value;
+      field.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+  }
+  get('inverter-model').onchange=event=>{
+    const kw=Number(event.target.value);
+    if(kw) applyPreset({'inverter-ac':kw,'inverter-pv':kw*1.5,'inverter-efficiency':97.8,
+      'mppt-count':2,'mppt-min':90,'mppt-max':560,'mppt-current':12.5,'mppt-operating':360});
+  };
+  get('battery-model').onchange=event=>{
+    const capacity=Number(event.target.value);
+    if(!capacity)return;
+    if(!get('planning-enabled').checked)get('planning-enabled').click();
+    applyPreset({'planning-capacity':capacity,'planning-power':capacity===5?2.5:5});
+    get('chemistry').value='lfp';
+    get('chemistry').onchange();
+  };
+  for(const id of ['strings','series','Vmp','Imp','diodes','string-wiring'])get(id).addEventListener('input',()=>globalThis.invalidateSolarPrediction?.());
+  get('strings').onchange=()=>{
+    get('series').parentElement.hidden=get('strings').value!=='manual';
+    get('string-wiring').parentElement.hidden=get('strings').value!=='wired';
+  };
   get('soc').oninput=()=>get('dod').textContent=get('soc').value && get('soc').validity.valid?(100-Number(get('soc').value))+'%':'—';
   get('chemistry').onchange=()=>{get('soc').value=get('chemistry').value==='lfp'?10:50;get('soc').oninput();};
   get('strings').onchange();syncModel();level(0);
