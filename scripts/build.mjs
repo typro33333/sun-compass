@@ -49,7 +49,7 @@ const routes = [['/','index.html'], ['/index.html','index.html'], ['/sun-compass
 const extraPages = ['system-sizing.html','panel-dimensions.html'];
 const pageHtml = new Map(await Promise.all(['index.html',...extraPages].map(async name => [name, await readFile(new URL('dist/'+name, root),'utf8')])));
 pageHtml.set('compass.html',productionHtml.replace('src="app.js"','src="compass.js"'));
-const extraScripts = ['system-sizing.js','panel-geometry.js','info-page.js','i18n.js'];
+const extraScripts = ['solar.js','home-sun.js','system-sizing.js','panel-geometry.js','info-page.js','i18n.js'];
 for (const name of extraScripts) await build({entrypoints:[new URL('dist/'+name,root).pathname],target:'browser',format:'iife',outdir:new URL('dist/',output).pathname,naming:name});
 for (const name of extraPages) {
   const route='/'+name.replace('.html','');

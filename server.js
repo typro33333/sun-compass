@@ -40,6 +40,8 @@ const assets = new Map(process.env.SOL_BUILD_ASSETS ? JSON.parse(process.env.SOL
   ['/theme.js', 'theme.js'],
   ['/i18n.js', 'i18n.js'],
   ['/forecast-client.js', 'forecast-client.js'],
+  ['/configuration-levels.js', 'configuration-levels.js'],
+  ['/home-sun.js', 'home-sun.js'],
   ['/startup.js', 'startup.js'],
   ['/scene.js', 'scene.js'],
   ['/sensor.js', 'sensor.js'],

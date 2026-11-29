@@ -157,7 +157,7 @@
       $('energy-preview').hidden = true;
     }
     if(['count','bearing','length','width','watts'].includes(key) && placedPanels) {
-      if(placedPanels.length!==Number(controls.count.value) || !G.validPlacement(placedPanels,configuration().bearing-configuration().house,configuration().length,configuration().width,G.moduleFor(configuration().watts))) {placedPanels=null;$('panel-advice').textContent='Đã xếp lại pin để phù hợp kích thước hoặc hướng mới. Mở Sắp xếp từng tấm pin để chỉnh.';}
+      if(placedPanels.length!==Number(controls.count.value) || !G.validPlacement(placedPanels,configuration().bearing-configuration().house,configuration().length,configuration().width,G.moduleFor(configuration().watts))) {placedPanels=null;$('panel-advice').textContent='Đã xếp lại pin để phù hợp kích thước hoặc hướng mới. Mở Sắp xếp mô phỏng nhà để chỉnh.';}
     }
     labels();render();
   });

@@ -3,12 +3,10 @@
     const dialog=document.createElement('dialog');
     dialog.id='panel-layout-dialog';
     dialog.setAttribute('aria-labelledby','panel-layout-title');
-    dialog.innerHTML=`<form method="dialog"><div class="energy-heading"><h2 id="panel-layout-title">Sắp xếp tấm pin</h2><button aria-label="Đóng bố trí">✕</button></div></form>
-      <div class="layout-actions layout-toolbar"><button type="button" id="layout-add">+ Tấm pin</button><button type="button" id="layout-rotate">Xoay 90°</button><button type="button" id="layout-auto">Xếp tự động</button><button type="button" id="layout-remove">Xóa tấm</button><button type="button" id="layout-delete-object">Xóa vật cản</button></div>
-      <button type="button" id="layout-shape" aria-pressed="false">Chỉnh góc mái</button>
-      <details class="layout-extras"><summary>Thêm vật cản</summary><div class="layout-actions"><button type="button" id="layout-tree">Thêm cây lớn (10 m)</button><button type="button" id="layout-tank">Thêm bồn nước (2 m)</button><button type="button" id="layout-antenna">Thêm ăng-ten (3 m)</button></div></details>
+    dialog.innerHTML=`<form method="dialog"><div class="energy-heading"><h2 id="panel-layout-title">Sắp xếp mô phỏng nhà</h2><button aria-label="Đóng bố trí">✕</button></div></form>
+      <div class="layout-toolbox"><div class="layout-toolbar"><button type="button" id="layout-add">+ Tấm pin</button><button type="button" id="layout-auto">Xếp tự động</button><button type="button" id="layout-shape" aria-pressed="false">Chỉnh góc mái</button></div><details class="layout-extras"><summary>Thêm vật cản</summary><div class="layout-actions"><button type="button" id="layout-tree">Thêm cây lớn (10 m)</button><button type="button" id="layout-tank">Thêm bồn nước (2 m)</button><button type="button" id="layout-antenna">Thêm ăng-ten (3 m)</button></div></details></div>
       <svg id="layout-plane" role="group" aria-label="Mặt phẳng sắp xếp pin, cửa chính ở phía dưới"></svg>
-      <p id="layout-status" role="status"></p><div class="layout-actions"><button type="button" id="layout-apply" class="primary">Áp dụng lên 3D</button><button type="button" id="layout-cancel">Hủy</button></div>`;
+      <div class="layout-selection"><button type="button" id="layout-rotate">Xoay 90°</button><button type="button" id="layout-remove">Xóa tấm</button><button type="button" id="layout-delete-object">Xóa vật cản</button></div><p id="layout-status" role="status"></p><div class="layout-actions"><button type="button" id="layout-apply" class="primary">Áp dụng lên 3D</button><button type="button" id="layout-cancel">Hủy</button></div>`;
     document.body.append(dialog);
     const find=id=>dialog.querySelector('#'+id),svg=find('layout-plane');
     let objects=[],objectIndex=-1,draft=[],selected=0,c,buildings,editingRoof=false,drag=null;
