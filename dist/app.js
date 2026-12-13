@@ -48,7 +48,7 @@ function draw(){
    const [x,y]=point(p.azimuth,210*(90-Math.max(0,p.altitude))/90);plot+=line(p.azimuth,17,210,'#d2aa4f',1);plot+=`<circle cx="${x}" cy="${y}" r="25" fill="#f3cb66" opacity=".15"/><circle cx="${x}" cy="${y}" r="14" fill="${p.altitude>=-.833?'#efc15b':'#a4b0b7'}" stroke="white" stroke-width="4" filter="url(#shadow)"/>`;$('plot').innerHTML=plot;
  }
  $('selected-time').textContent=fmt(minute);$('azimuth').textContent=`${p.azimuth.toFixed(1)}° ${direction(p.azimuth)}`;$('altitude').textContent=`${p.altitude.toFixed(1)}°`;
- $('day-status').textContent=p.altitude>=-.833?'Ban ngày':'Ban đêm';$('phase').textContent=p.altitude<-.833?'Dưới đường chân trời':p.altitude<6?'Ánh nắng sát chân trời':'Nắng ban ngày';$('time').value=minute;$('time').setAttribute('aria-valuetext',fmt(minute));
+ $('phase').textContent=p.altitude<-.833?'Dưới đường chân trời':p.altitude<6?'Ánh nắng sát chân trời':'Nắng ban ngày';$('time').value=minute;$('time').setAttribute('aria-valuetext',fmt(minute));
  updateWeatherVisibility();
  globalThis.renderSolarScene?.();
  globalThis.renderPanelPlanner?.();
@@ -73,7 +73,7 @@ async function refresh(){
     $('selected-time').textContent=fmt(minute);
     globalThis.renderSolarScene?.();
     globalThis.renderPanelPlanner?.();
-    for(const id of ['rise-time','set-time','rise-dir','set-dir','daylength','azimuth','altitude','phase','day-status'])$(id).textContent='—';
+    for(const id of ['rise-time','set-time','rise-dir','set-dir','daylength','azimuth','altitude','phase'])$(id).textContent='—';
     $('plot').innerHTML='';
     try {await Solar.load(day,lat,lon,offset);}
     catch {

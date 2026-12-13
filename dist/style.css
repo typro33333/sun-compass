@@ -964,3 +964,24 @@ body.calculator-page .timeline-card .simulation-grid .daily-timeline .play-actio
   .scene-controls .short-label { display: inline; }
 }
 
+
+.compass-card .view-switch {
+  width: fit-content; max-width: calc(100% - 32px);
+  margin: 14px auto; padding: 4px; gap: 4px;
+  border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-soft);
+}
+.compass-card .view-switch button {
+  flex: 1 1 auto; min-height: 44px; padding: 6px 12px; border-radius: 10px;
+}
+.compass-card .view-switch button[aria-pressed=false] { background: transparent; border-color: transparent; }
+
+.compass-card > .card-heading { gap: 12px; padding-bottom: 14px; }
+.compass-heading-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.compass-heading-actions .view-switch { margin: 0; max-width: 100%; }
+.view-switch .short-label { display: none; }
+@media (max-width: 767px) {
+  .compass-heading-actions { flex-direction: column; align-items: flex-end; }
+  .view-switch .short-label { display: inline; }
+  .view-switch .full-label { display: none; }
+  .compass-heading-actions .view-switch button { padding-inline: 8px; }
+}

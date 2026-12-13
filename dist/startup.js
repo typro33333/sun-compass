@@ -31,7 +31,7 @@
     if (mobile.matches) {
       main.prepend(location, energy);
       timeline.prepend(dateControls);
-      compassCard.insertBefore(timeline, document.querySelector('.view-switch'));
+      compassCard.insertBefore(timeline, $('solar-3d'));
     } else {
       settings.insertBefore(dateControls, document.querySelector('.coordinates'));
       main.insertBefore(timeline, workspace);

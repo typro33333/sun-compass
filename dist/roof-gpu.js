@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 extend(THREE);
 
-function Surfaces({ faces }) {
+function Surfaces({ faces, unlit }) {
   const data = useMemo(() => {
     const positions = [], colors = [], labels = [];
     const color = new THREE.Color();
@@ -20,11 +20,11 @@ function Surfaces({ faces }) {
     }
     return {positions:new Float32Array(positions), colors:new Float32Array(colors), labels};
   }, [faces]);
-  return h('mesh', {castShadow:true, receiveShadow:true, userData:{labels:data.labels}},
+  return h('mesh', {castShadow:!unlit, receiveShadow:!unlit, userData:{labels:data.labels}},
     h('bufferGeometry', {key:data.positions.length},
       h('bufferAttribute', {attach:'attributes-position', args:[data.positions,3]}),
       h('bufferAttribute', {attach:'attributes-color', args:[data.colors,3]})),
-    h('meshStandardMaterial', {vertexColors:true, side:THREE.DoubleSide, flatShading:true, roughness:.88, polygonOffset:true, polygonOffsetUnits:1, polygonOffsetFactor:1}));
+    h(unlit ? 'meshBasicMaterial' : 'meshStandardMaterial', {vertexColors:true, side:THREE.DoubleSide, ...(unlit ? {toneMapped:false} : {flatShading:true, roughness:.88}), polygonOffset:true, polygonOffsetUnits:1, polygonOffsetFactor:1}));
 }
 
 function Lines({ faces }) {
@@ -67,7 +67,7 @@ function SolarScene({faces, paths, sun, sky, observer}) {
     sun && h('directionalLight',{position:sun,intensity:1.8,castShadow:true,
       'shadow-camera-left':-45,'shadow-camera-right':45,'shadow-camera-top':45,'shadow-camera-bottom':-45,'shadow-camera-far':150,'shadow-bias':-.001}),
     observer && h(ObserverFigure),
-    h(Surfaces,{faces}),
+    h(Surfaces,{faces,unlit:observer}),
     h(Lines,{faces}),h(Lines,{faces:paths}),
     sun && h('mesh',{position:sun,userData:{label:'Mặt trời'}},h('sphereGeometry',{args:[(Math.hypot(...sun)>2?.8:.045),16,12]}),h('meshBasicMaterial',{color:'#f6bd4a'})));
 }
