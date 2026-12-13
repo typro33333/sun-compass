@@ -5,3 +5,4 @@
 .openai
 build/
 node_modules/
+.dev-renderer/

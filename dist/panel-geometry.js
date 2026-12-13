@@ -62,12 +62,14 @@
   function incidence(sun, bearing, tilt) {
     return sun.altitude <= 0 ? 0 : Math.max(0,Math.cos(angle(sun,bearing,tilt)*rad));
   }
-  function corners(bearing, tilt, height, x = 0, z = 0, width = 3.6, depth = 4) {
+  function corners(bearing, tilt, height, x = 0, z = 0, width = 3.6, depth = 4, rotation = 0) {
     const a = bearing * rad, t = tilt * rad;
     const right = [Math.cos(a),0,Math.sin(a)];
     const uphill = [-Math.sin(a)*Math.cos(t),Math.sin(t),Math.cos(a)*Math.cos(t)];
-    const center = [x,height + .35 + depth/2*Math.sin(t),z];
-    return [[-width/2,-depth/2],[width/2,-depth/2],[width/2,depth/2],[-width/2,depth/2]].map(([u,v]) => center.map((c,i)=>c+u*right[i]+v*uphill[i]));
+    const cs=Math.cos(rotation*rad), sn=Math.sin(rotation*rad);
+    const span=Math.abs(sn)*width+Math.abs(cs)*depth;
+    const center = [x,height + .35 + span/2*Math.sin(t),z];
+    return [[-width/2,-depth/2],[width/2,-depth/2],[width/2,depth/2],[-width/2,depth/2]].map(([u,v]) => center.map((c,i)=>c+(u*cs-v*sn)*right[i]+(u*sn+v*cs)*uphill[i]));
   }
   function panelLayout(count, bearing, tilt, height, x, z, length, width = 8) {
     let columns=Math.min(4,Math.ceil(Math.sqrt(count))), rows=Math.ceil(count/columns);
@@ -128,7 +130,7 @@
     });
   }
   function individualPanels(positions,bearing,tilt,height,module = legacyModule) {
-    return positions.map(({x,z,rotation=0})=>corners(bearing,tilt,height,x,z,rotation%180===90?module.length:module.width,rotation%180===90?module.width:module.length));
+    return positions.map(({x,z,rotation=0})=>corners(bearing,tilt,height,x,z,module.width,module.length,rotation));
   }
   const rectangle=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]];
   function roofOutline(c) {
@@ -235,7 +237,7 @@
   }
   function scene(config,positions) {
     const c={width:8,x:0,z:0,...config}, module=moduleFor(c.watts);
-    if(['width','length','count','bearing','tilt','floors','x','z','house','left','right','roof','leftRoof','rightRoof'].some(k=>!Number.isFinite(c[k])) || c.width<=0 || c.length<=0 || c.tilt<0 || c.tilt>90 || !Number.isInteger(c.count) || c.count<1 || c.count>30 || positions?.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.z)||![0,90,180,270].includes(p.rotation??0)))throw Error('Geometry không hợp lệ.');
+    if(['width','length','count','bearing','tilt','floors','x','z','house','left','right','roof','leftRoof','rightRoof'].some(k=>!Number.isFinite(c[k])) || c.width<=0 || c.length<=0 || c.tilt<0 || c.tilt>90 || !Number.isInteger(c.count) || c.count<1 || c.count>30 || positions?.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.z)||!Number.isInteger(p.rotation??0)||(p.rotation??0)<0||(p.rotation??0)>360))throw Error('Geometry không hợp lệ.');
     if(!module || !positions?.length || positions.length!==c.count || !validPlacement(positions.map(p=>({...p,x:p.x+c.x,z:p.z-c.z})),c.bearing-c.house,c.length,c.width,module,c.outline))throw Error('Bố trí pin không hợp lệ.');
     const rotateHouse=p=>rotate(p,c.house);
     // Exact same module dimensions, rotation, shifts and mounting height for render and energy.

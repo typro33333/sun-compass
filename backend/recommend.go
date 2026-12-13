@@ -70,21 +70,21 @@ func (q recommendationInput) samples(day time.Time) []sunshineSample {
 	}
 	return out
 }
-func (q recommendationInput) dimensions(p roofPosition) (float64, float64) {
-	if p.Rotation%180 == 90 {
-		return q.Module.Length, q.Module.Width
-	}
-	return q.Module.Width, q.Module.Length
-}
 
-// All panel rectangles share the same two axes, including landscape orientations.
+// Check the roof boundary and separating axes of each oriented rectangle.
 func (q recommendationInput) fits(ps []roofPosition, bearing float64) bool {
-	sn, cs := math.Sincos((bearing - q.Config.House) * radians)
-	for i, p := range ps {
-		w, d := q.dimensions(p)
-		for _, u := range []float64{-w / 2, w / 2} {
-			for _, v := range []float64{-d / 2, d / 2} {
-				x, z := p.X+q.Config.X+cs*u-sn*v, p.Z-q.Config.Z+sn*u+cs*v
+	type rect struct{ x, z, c, s float64 }
+	w, d := q.Module.Width/2, q.Module.Length/2
+	var placed []rect
+	for _, p := range ps {
+		if p.Rotation < 0 || p.Rotation > 360 {
+			return false
+		}
+		sn, cs := math.Sincos((bearing - q.Config.House + float64(p.Rotation)) * radians)
+		r := rect{p.X + q.Config.X, p.Z - q.Config.Z, cs, sn}
+		for _, u := range []float64{-w, w} {
+			for _, v := range []float64{-d, d} {
+				x, z := r.x+cs*u-sn*v, r.z+sn*u+cs*v
 				for j, a := range q.Outline {
 					b := q.Outline[(j+1)%4]
 					if (b[0]-a[0])*(z-a[1])-(b[1]-a[1])*(x-a[0]) < -1e-8 {
@@ -93,13 +93,21 @@ func (q recommendationInput) fits(ps []roofPosition, bearing float64) bool {
 				}
 			}
 		}
-		for _, other := range ps[:i] {
-			ow, od := q.dimensions(other)
-			dx, dz := p.X-other.X, p.Z-other.Z
-			if math.Abs(cs*dx+sn*dz) < (w+ow)/2-1e-8 && math.Abs(-sn*dx+cs*dz) < (d+od)/2-1e-8 {
+		for _, o := range placed {
+			separated := false
+			for _, axis := range [][2]float64{{cs, sn}, {-sn, cs}, {o.c, o.s}, {-o.s, o.c}} {
+				ax, az := axis[0], axis[1]
+				radius := func(a rect) float64 { return w*math.Abs(ax*a.c+az*a.s) + d*math.Abs(-ax*a.s+az*a.c) }
+				if math.Abs((r.x-o.x)*ax+(r.z-o.z)*az) >= radius(r)+radius(o)-1e-8 {
+					separated = true
+					break
+				}
+			}
+			if !separated {
 				return false
 			}
 		}
+		placed = append(placed, r)
 	}
 	return true
 }
@@ -112,11 +120,23 @@ func (q recommendationInput) score(ctx context.Context, samples []sunshineSample
 	type planeAxes struct{ origin, u, v [3]float64 }
 	axes := make([]planeAxes, 0, len(ps))
 	for _, p := range ps {
-		w, d := q.dimensions(p)
-		axes = append(axes, planeAxes{[3]float64{p.X + q.Config.X - cs*w/2 + sn*ct*d/2, height, p.Z - q.Config.Z - sn*w/2 - cs*ct*d/2}, [3]float64{cs * w, 0, sn * w}, [3]float64{-sn * ct * d, st * d, cs * ct * d}})
+		w, d := q.Module.Width, q.Module.Length
+		sr, cr := math.Sincos(float64(p.Rotation) * radians)
+		right, up := [3]float64{cs, 0, sn}, [3]float64{-sn * ct, st, cs * ct}
+		center := [3]float64{p.X + q.Config.X, height + (math.Abs(sr)*w+math.Abs(cr)*d)*st/2, p.Z - q.Config.Z}
+		var panel planeAxes
+		for k := range center {
+			panel.u[k] = w * (cr*right[k] + sr*up[k])
+			panel.v[k] = d * (-sr*right[k] + cr*up[k])
+			panel.origin[k] = center[k] - (panel.u[k]+panel.v[k])/2
+		}
+		axes = append(axes, panel)
 		for i := 0; i < grid*grid; i++ {
-			u, v := ((float64(i%grid)+.5)/float64(grid)-.5)*w, ((float64(i/grid)+.5)/float64(grid)-.5)*d
-			points = append(points, [3]float64{p.X + q.Config.X + cs*u - sn*ct*v, height + (v+d/2)*st, p.Z - q.Config.Z + sn*u + cs*ct*v})
+			point := panel.origin
+			for k := range point {
+				point[k] += panel.u[k]*(float64(i%grid)+.5)/float64(grid) + panel.v[k]*(float64(i/grid)+.5)/float64(grid)
+			}
+			points = append(points, point)
 		}
 	}
 	var total float64
@@ -140,7 +160,7 @@ func (q recommendationInput) score(ctx context.Context, samples []sunshineSample
 				}
 				// Other modules are parallel rectangles in the same house-local frame.
 				// Project each upstream rectangle back onto the receiving plane.
-				type bounds struct{ x0, x1, y0, y1 float64 }
+				type bounds struct{ x0, y0, ux, uy, vx, vy float64 }
 				var blockers []bounds
 				normal := cross3(panel.u, panel.v)
 				denom := dot3(normal, s.local)
@@ -156,12 +176,8 @@ func (q recommendationInput) score(ctx context.Context, samples []sunshineSample
 					for k := range delta {
 						delta[k] -= distance * s.local[k]
 					}
-					uu, vv := dot3(panel.u, panel.u), dot3(panel.v, panel.v)
-					x, y := dot3(delta, panel.u)/uu, dot3(delta, panel.v)/vv
-					x1, y1 := x+dot3(other.u, panel.u)/uu, y+dot3(other.v, panel.v)/vv
-					if x < 1 && y < 1 && x1 > 0 && y1 > 0 {
-						blockers = append(blockers, bounds{x, x1, y, y1})
-					}
+					uu, vv := dot3(other.u, other.u), dot3(other.v, other.v)
+					blockers = append(blockers, bounds{-dot3(delta, other.u) / uu, -dot3(delta, other.v) / vv, dot3(panel.u, other.u) / uu, dot3(panel.u, other.v) / vv, dot3(panel.v, other.u) / uu, dot3(panel.v, other.v) / vv})
 				}
 				if len(possible) == 0 && len(blockers) == 0 {
 					continue
@@ -170,7 +186,8 @@ func (q recommendationInput) score(ctx context.Context, samples []sunshineSample
 					blocked := obstructed(p, possible)
 					x, y := (float64(j%grid)+.5)/float64(grid), (float64(j/grid)+.5)/float64(grid)
 					for _, b := range blockers {
-						if x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1 {
+						u, v := b.x0+b.ux*x+b.vx*y, b.y0+b.uy*x+b.vy*y
+						if u >= 0 && u <= 1 && v >= 0 && v <= 1 {
 							blocked = true
 							break
 						}

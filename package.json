@@ -12,6 +12,9 @@
     "test:ci": "bun run test && bun run test:build"
   },
   "dependencies": {
+    "@react-three/fiber": "9",
+    "react": "19",
+    "react-dom": "19",
     "three": "0.187.0"
   }
 }

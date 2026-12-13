@@ -1,4 +1,21 @@
 const solTranslations = [
+["Không thể khởi tạo WebGL.","WebGL could not start."],
+["Có nắng", "Sunlit"],
+["Bị che", "Shaded"],
+["Heatmap biểu thị phần nắng trực tiếp tương đối, chưa tính che khuất bầu trời khuếch tán. Bóng giữa các tấm và tổn thất mismatch/bypass phụ thuộc mô hình tính; màu trên bản đồ không dự báo đầy đủ các hiệu ứng này.", "The heatmap shows relative direct sunlight and excludes diffuse sky obstruction. Inter-panel shading and mismatch/bypass losses depend on the calculation model. The colors do not predict all these effects."],
+
+["Mục lục", "Contents"],
+["Hiểu ánh nắng. Tối ưu mái nhà.", "Understand the sun. Make the most of your roof."],
+["Mô phỏng 3D", "3D simulator"],
+["Tính hệ thống", "System sizing"],
+["Tìm model hoặc công suất (W)", "Search by model or power (W)"],
+["Không tìm thấy tấm pin phù hợp.", "No matching panels."],
+["Không tải được danh mục tấm pin.", "Could not load the panel catalog."],
+
+["HƯỚNG NẮNG / 3D", "SUN DIRECTION / 3D"],
+["Đến nội dung chính", "Skip to main content"],
+["NẮNG TRÊN MÁI · ĐIỆN TRONG NHÀ", "SUN ON YOUR ROOF · POWER YOUR HOME"],
+["Khám phá tiềm năng trên mái nhà bạn", "Explore the potential of your rooftop"],
 ["Khai báo từng string và MPPT","Assign panels to strings and trackers"],
 ["Sơ đồ đấu nối (số thứ tự tấm)","String wiring (panel numbers)"],
 ["Dấu + nối các string song song. Dấu ; chuyển sang MPPT kế tiếp.","Use + for parallel strings and ; for the next tracker."],
@@ -811,6 +828,8 @@ solTranslations.push(
  ['Ô thời tiết ~2 km.', '~2 km weather grid.']
 );
 solTranslations.push(
+ ['Đặt lại', 'Reset'],
+ ['La bàn', 'Compass'],
  ['Theo la bàn thiết bị', 'Follow device compass'],
  ['3D đang xoay theo la bàn thiết bị.', '3D is following the device compass.'],
  ['3D sẽ xoay theo điện thoại khi bật la bàn.', 'Enable the compass to rotate the 3D view with your phone.'],

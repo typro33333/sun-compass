@@ -30,6 +30,15 @@ globalThis.isSolarCalculator = /^\/solar-calculator\/?$/.test(location.pathname 
   document.querySelector('.workspace aside').hidden = true;
   document.querySelector('.planner-viewport').append(document.querySelector('.timeline-card'));
   document.querySelector('.timeline-card').prepend(document.getElementById('date-controls'));
+  const simulationGrid = document.querySelector('.simulation-grid');
+  const timelineCard = document.querySelector('.timeline-card');
+  const canvasStage = document.querySelector('.planner-canvas-stage');
+  const compactTimeline = matchMedia('(max-width: 767px)');
+  function placeTimeline() {
+    (compactTimeline.matches ? canvasStage : timelineCard).append(simulationGrid);
+  }
+  compactTimeline.addEventListener('change', placeTimeline);
+  placeTimeline();
   const dialog = document.getElementById('energy-dialog');
   const section = document.createElement('section');
   section.id = dialog.id; section.className = 'calculator-energy';

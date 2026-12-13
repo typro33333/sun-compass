@@ -13,7 +13,7 @@ Mở http://localhost:5173. GPS và cảm biến yêu cầu HTTPS hoặc localho
 
 ## Image và dịch vụ Docker
 
-`Dockerfile.frontend` đóng gói giao diện và gateway Bun. `backend/Dockerfile` biên dịch bằng Go 1.27 và chỉ đưa binary tính toán vào image runtime. Chạy `docker compose -f deployments/compose.yaml up -d --build` để khởi động cả hai cùng Redis. Mô phỏng mái tải Three.js khi mở công cụ, dùng WebGPU trên thiết bị hỗ trợ, với WebGL 2 hoặc Canvas làm phương án dự phòng. Các lần xoay camera dùng lại buffer hình học. Service `calculator` tắt networking và phục vụ qua socket trên volume `calc-socket`. Gateway gắn volume ở chế độ chỉ đọc. Redis chỉ dùng mạng Compose.
+`Dockerfile.frontend` đóng gói giao diện và gateway Bun. `backend/Dockerfile` biên dịch bằng Go 1.27 và chỉ đưa binary tính toán vào image runtime. Chạy `docker compose -f deployments/compose.yaml up -d --build` để khởi động cả hai cùng Redis. Mô phỏng mái tải Three.js khi mở công cụ, dùng WebGL 2 để vẽ trực tiếp bằng GPU. Các lần xoay camera dùng lại buffer hình học. Service `calculator` tắt networking và phục vụ qua socket trên volume `calc-socket`. Gateway gắn volume ở chế độ chỉ đọc. Redis chỉ dùng mạng Compose.
 
 ## Kiến trúc tính toán
 
@@ -31,7 +31,7 @@ Go thực hiện tính toán trong tiến trình riêng và lắng nghe trên Un
 - Desktop đặt mô phỏng bên trái, nhóm điều chỉnh thu gọn bên phải; mobile xếp mô phỏng, thanh thời gian rồi các nhóm điều chỉnh. Cấu hình điện và kết quả nằm bên dưới mô phỏng. Khung 3D được thu gọn; vòng cung và mặt trời hiển thị trên lớp riêng để nhà cao không che khuất. Bóng che trên pin lấy mẫu 36 ô và dò tia tới mặt trời qua hai khối nhà bên, chưa trừ vào kWh dự báo.
 - Mô hình mái phẳng 8 × 10 m, tầng trệt + 0–3 lầu, mỗi tầng 3,2 m. Thêm từng lầu, xoay góc nhìn bằng kéo/phím mũi tên, chỉnh hướng mặt pin 0–360°, nghiêng 0–90° và dịch cụm pin trên mái.
 - Hướng/góc nghiêng được đồng bộ với biểu mẫu dự báo. Khi chỉnh thông số, kết quả cũ bị ẩn và yêu cầu đang chờ bị hủy; bấm tính để lấy dự báo mới.
-- Chọn ngày/tháng và vị trí, kéo thanh thời gian hoặc phát từ bình minh tới hoàng hôn. Có thể nhập tọa độ thủ công nếu GPS bị từ chối. Các phép tính hình học vẫn chạy khi API thời tiết không khả dụng.
+- Chọn ngày/tháng và vị trí, kéo thanh thời gian hoặc phát đến 23:59 trên timeline 24 giờ. Có thể nhập tọa độ thủ công nếu GPS bị từ chối. Các phép tính hình học vẫn chạy khi API thời tiết không khả dụng.
 - Gợi ý góc lắp tìm trên lưới 5° theo quỹ đạo ngày đã chọn, lấy mẫu 10 phút, gia quyền góc tới theo sin độ cao mặt trời. Đây là gợi ý hình học trong ngày, chưa tối ưu sản lượng cả năm.
 - 6 tấm là minh họa, không suy ra công suất kWp; công suất vẫn nhập riêng. Bóng đổ trên nền và tỷ lệ cos góc tới chỉ minh họa ánh sáng trực tiếp. Chỉ mô phỏng bóng che từ hai nhà bên; chưa mô hình hóa vật cản khác/dãy pin, kết cấu hay mái nghiêng. Độ cao nhà và dịch chuyển trên mái không thay đổi dự báo kWh.
 - Dự báo điện/thời tiết vẫn áp dụng cho hôm nay, độc lập với ngày mô phỏng 3D. Không thêm thư viện hoặc dịch vụ 3D bên ngoài.
@@ -120,7 +120,7 @@ API miễn phí Open-Meteo dành cho phi thương mại, có quota riêng và c�
 - `/solar-calculator` (hỗ trợ cả dấu `/` cuối): dự báo điện và bố trí pin 3D (ẩn ngày khám phá và thời tiết hiện tại). Bấm **Mô phỏng hướng nắng** từ menu để chuyển trang.
 - Mô hình mái phẳng 8 × 10 m, tầng trệt + 0–3 lầu, mỗi tầng 3,2 m. Thêm từng lầu, xoay góc nhìn bằng kéo/phím mũi tên, chỉnh hướng mặt pin 0–360°, nghiêng 0–90° và dịch cụm pin trên mái.
 - Hướng/góc nghiêng được đồng bộ với biểu mẫu dự báo. Khi chỉnh thông số, kết quả cũ bị ẩn và yêu cầu đang chờ bị hủy; bấm tính để lấy dự báo mới.
-- Chọn ngày/tháng và vị trí, kéo thanh thời gian hoặc phát từ bình minh tới hoàng hôn. Có thể nhập tọa độ thủ công nếu GPS bị từ chối. Các phép tính hình học vẫn chạy khi API thời tiết không khả dụng.
+- Chọn ngày/tháng và vị trí, kéo thanh thời gian hoặc phát đến 23:59 trên timeline 24 giờ. Có thể nhập tọa độ thủ công nếu GPS bị từ chối. Các phép tính hình học vẫn chạy khi API thời tiết không khả dụng.
 - Gợi ý góc lắp tìm trên lưới 5° theo quỹ đạo ngày đã chọn, lấy mẫu 10 phút, gia quyền góc tới theo sin độ cao mặt trời. Đây là gợi ý hình học trong ngày, chưa tối ưu sản lượng cả năm.
 - 6 tấm là minh họa, không suy ra công suất kWp; công suất vẫn nhập riêng. Bóng đổ trên nền và tỷ lệ cos góc tới chỉ minh họa ánh sáng trực tiếp. Chỉ mô phỏng bóng che từ hai nhà bên; chưa mô hình hóa vật cản khác/dãy pin, kết cấu hay mái nghiêng. Độ cao nhà và dịch chuyển trên mái không thay đổi dự báo kWh.
 - Dự báo điện/thời tiết vẫn áp dụng cho hôm nay, độc lập với ngày mô phỏng 3D. Không thêm thư viện hoặc dịch vụ 3D bên ngoài.
@@ -301,7 +301,7 @@ Mô phỏng trong năm: kéo thanh ngày hoặc bấm **Chạy cả năm** (3 ng
 
 Chiều rộng nhà chính chỉnh từ 3–30 m, bước 0,2 m; chiều dài 8–30 m, bước 0,5 m; nhà mới mặc định 3 × 8 m; mái, giàn đỡ, mặt phẳng bố trí và vị trí nhà bên cập nhật theo chiều rộng. Profile cũ thiếu chiều rộng mặc định 8 m. Gợi ý bố trí cả năm bổ sung tìm vị trí riêng cho từng tấm trên lưới 0,5 m, thử nhiều điểm khởi đầu, cho phép thành cụm hoặc rời rạc; giữ số tấm, không chồng nhau/vượt mái, chỉ thay bố trí khi chỉ số đón nắng tăng. Đây là tìm kiếm gần đúng có xét bóng nhà bên; chưa mô phỏng bóng che lẫn nhau giữa các tấm, khoảng lối đi hay yêu cầu kết cấu thi công.
 
-Trong **Sắp xếp tấm pin**, chọn tấm và bấm **Xoay tấm 90°** hoặc phím **R** để đổi ngang/dọc. Góc này xoay kích thước tấm trên mặt phẳng lắp, giữ hướng đón nắng/độ nghiêng chung. Kéo thả giữ góc xoay; chỉ lưu khi áp dụng, Hủy bỏ thay đổi. Kiểm tra va chạm, 3D, bóng che và file backup đều dùng cùng góc xoay. Sau khi gợi ý, mục **Vì sao bố trí tấm pin như vậy?** trình bày hướng/nghiêng được chọn, số tấm di chuyển và chỉ số che nắng trước/sau theo mẫu mô phỏng; giải thích ẩn khi cấu hình thay đổi.
+Trong **Sắp xếp tấm pin**, chọn tấm và bấm **Xoay tấm 90°** hoặc phím **R** để đổi ngang/dọc. Góc này xoay kích thước tấm trên mặt phẳng lắp, giữ hướng đón nắng/độ nghiêng chung. Kéo thả giữ góc xoay; tự lưu khi thả tấm hoặc hoàn tất chỉnh sửa. Kiểm tra va chạm, 3D, bóng che và file backup đều dùng cùng góc xoay. Sau khi gợi ý, mục **Vì sao bố trí tấm pin như vậy?** trình bày hướng/nghiêng được chọn, số tấm di chuyển và chỉ số che nắng trước/sau theo mẫu mô phỏng; giải thích ẩn khi cấu hình thay đổi.
 
 ### Công suất và kích thước thực của module
 

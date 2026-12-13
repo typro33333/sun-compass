@@ -37,9 +37,9 @@ const thirty={...state,config:{...config,width:14,length:30,count:30,house:0,bea
 assert.deepEqual(State.importBackup(State.exportBackup(thirty)),thirty);
 assert.equal(State.validate({...thirty,config:{...thirty.config,count:31}}),null);
 assert.equal(State.validate({...state,config:{...config,width:2.8}}),null);
-const rotated={...state,positions:state.positions.map(p=>({...p,rotation:90}))};
+const rotated={...state,positions:state.positions.map(p=>({...p,rotation:45}))};
 assert.deepEqual(State.importBackup(State.exportBackup(rotated)),rotated);
-assert.equal(State.validate({...state,positions:state.positions.map(p=>({...p,rotation:45}))}),null);
+assert.equal(State.validate({...state,positions:state.positions.map(p=>({...p,rotation:361}))}),null);
 const module600=globalThis.PanelGeometry.moduleFor(600);
 const dimensioned={...state,config:{...config,watts:600,width:3,length:8,count:6,house:0,bearing:180},positions:globalThis.PanelGeometry.packPanels(6,180,8,3,module600),energy:{...state.energy,kwp:3.6}};
 assert.deepEqual(State.importBackup(State.exportBackup(dimensioned)),dimensioned);

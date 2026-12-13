@@ -35,7 +35,7 @@ const assets = new Map(process.env.SOL_BUILD_ASSETS ? JSON.parse(process.env.SOL
   ['/planner-state.js', 'planner-state.js'],
   ['/panel-layout-editor.js', 'panel-layout-editor.js'],
   ['/depth-renderer.js', 'depth-renderer.js'],
-  ['/roof-gpu.js', '../build/dev/roof-gpu.js'],
+  ['/roof-gpu.js', '../.dev-renderer/roof-gpu.js'],
   ['/style.css', 'style.css'],
   ['/favicon.svg', 'favicon.svg'],
   ['/theme.js', 'theme.js'],

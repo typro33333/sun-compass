@@ -19,7 +19,7 @@
       if(!inRange(input[name],...range))return null;
       config[name]=input[name];
     }
-    if(!Array.isArray(value.positions) || value.positions.length!==config.count || value.positions.some(p=>!p || !inRange(p.x,-15,15) || !inRange(p.z,-15,15) || (p.rotation!==undefined && ![0,90,180,270].includes(p.rotation))))return null;
+    if(!Array.isArray(value.positions) || value.positions.length!==config.count || value.positions.some(p=>!p || !inRange(p.x,-15,15) || !inRange(p.z,-15,15) || (p.rotation!==undefined && !inRange(p.rotation,0,360,true))))return null;
     const positions=value.positions.map(({x,z,rotation})=>rotation===undefined?{x,z}:{x,z,rotation});
     if(!root.PanelGeometry.validPlacement(positions,config.bearing-config.house,config.length,config.width,root.PanelGeometry.moduleFor(config.watts)||undefined,config.outline))return null;
     const state={version:1,config,positions};

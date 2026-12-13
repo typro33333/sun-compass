@@ -1,12 +1,12 @@
 (() => {
   if (!globalThis.isSolarCalculator) return;
-  const canvas = $('panel-canvas'), ctx = canvas.getContext('2d'), G = PanelGeometry;
+  const canvas = $('panel-canvas'), G = PanelGeometry;
   let yaw = Math.PI-.6, pitch = .55, orbitKey = '', orbit = [], follow = false, previousHouse = 0, zoom = 1;
   const controls = { watts:$('energy-watts'), width:$('house-width'), length:$('house-length'), count:$('panel-count'), roof:$('roof-type'), bearing:$('panel-bearing'), tilt:$('panel-slope'), floors:$('panel-floors'), x:$('panel-x'), z:$('panel-z'), house:$('house-bearing'), left:$('neighbor-left'), right:$('neighbor-right'), leftRoof:$('neighbor-left-roof'), rightRoof:$('neighbor-right-roof') };
   let lastEnergyScene='',capacityKey='',capacity=0;
   let placedPanels=null, initialized=false, lastSaved='', recommendationKey='';
   let positionCacheKey='',positionCache=null,sceneCacheKey='',sceneCache=null,lightingCache=null,normalizationKey='';
-  const rasterWorkspace={};
+
   let pendingFrame=false;
   function scheduleRender() {
     if(!globalThis.requestAnimationFrame){render();return;}
@@ -37,26 +37,34 @@
   function simulationKey() {
     return JSON.stringify([globalThis.plannerLocationRevision,configuration(),getPositions(Number(controls.count.value)),$('date').value,lat,lon,offset]);
   }
-  const surface=document.createElement('canvas'), surfaceContext=surface.getContext('2d');
-  const colorCanvas=document.createElement('canvas');colorCanvas.width=colorCanvas.height=1;
-  const colorContext=colorCanvas.getContext('2d'),colors=new Map();
-  function colorOf(color) {
-    if(!colors.has(color)) {if(colors.size>=128)colors.clear();colorContext.clearRect(0,0,1,1);colorContext.fillStyle=color;colorContext.fillRect(0,0,1,1);colors.set(color,[...colorContext.getImageData(0,0,1,1).data]);}
-    return colors.get(color);
+  let gpu,faceCache,frame,panX=0,panY=0;
+  function drawCamera(){
+    if(!gpu || !frame)return;
+    const width=canvas.clientWidth,height=canvas.clientHeight;
+    if(!width || !height)return;
+    const scale=zoom*Math.min(width/86,height*.30/(34*Math.sin(pitch)+2),height*.55/32);
+    gpu(frame,{width,height,scale,yaw,pitch,panX,panY,dpr:Math.min(window.devicePixelRatio||1,globalThis.lowRenderQuality?1:2)});
   }
-  let gpu=null,faceCache;
-  if((navigator.gpu && globalThis.isSecureContext) || globalThis.WebGL2RenderingContext){
-    const loadRenderer=()=>{
-      const path=canvas.getAttribute('data-renderer');
-      import(new URL(path,document.baseURI).href).then(module=>module.createRoofRenderer(()=>{
-        gpu?.dispose();gpu=null;scheduleRender();
-      })).then(renderer=>{gpu=renderer;scheduleRender();}).catch(()=>{});
-    };
-    if(globalThis.IntersectionObserver){
-      const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();loadRenderer();}});
-      observer.observe(canvas);
-    }else canvas.addEventListener("pointerdown",loadRenderer,{once:true});
+  let cameraPending=false,cameraSaveTimer;
+  function scheduleCamera(){
+    clearTimeout(cameraSaveTimer);
+    cameraSaveTimer=setTimeout(saveState,250);
+    if(cameraPending)return;
+    cameraPending=true;
+    (globalThis.requestAnimationFrame || (fn=>fn()))(()=>{cameraPending=false;drawCamera();});
   }
+  function loadRenderer(){
+    import(new URL(canvas.getAttribute('data-renderer'),document.baseURI).href)
+      .then(module=>module.createSolarView(canvas,manual,false))
+      .then(view=>{gpu=view;scheduleRender();})
+      .catch(()=>{$('panel-hit').hidden=false;$('panel-hit').textContent='Không thể khởi tạo WebGL.';});
+  }
+  if(globalThis.IntersectionObserver){
+    const observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();loadRenderer();}
+    });
+    observer.observe(canvas);
+  }else loadRenderer();
   function getPositions(count,automatic=false) {
     const c=configuration();
     const key=JSON.stringify([count,automatic,c.bearing-c.house,c.length,c.width,c.watts,c.outline,placedPanels]);
@@ -80,8 +88,11 @@
       $(id).open=true;
     }
   });
+  const settingsPanel=$('planner-settings'), settingsToggle=$('planner-settings-toggle');
+  settingsToggle.onclick=()=>{settingsPanel.open=!settingsPanel.open;};
+  settingsPanel.addEventListener('toggle',()=>settingsToggle.setAttribute('aria-expanded',String(settingsPanel.open)));
   $('planner-settings').addEventListener('keydown',e=>{
-    if(e.key==='Escape') { $('planner-settings').open=false; }
+    if(e.key==='Escape') { settingsPanel.open=false;settingsToggle.focus(); }
   });
   function configuration() {
     return {...Object.fromEntries(Object.entries(controls).map(([k,node])=>[k,Number(node.value)])),...(outline?{outline}:{}),...(obstacles.length?{obstacles}: {})};
@@ -336,11 +347,10 @@
   $('play').onclick = () => {
     stopYear();
     if (playing) {stop();return;}
-    if (!locationReady || !events?.daylight) return;
-    const {start,end}=bounds();
-    if (minute<start || minute>=end) minute=start;
+    if (!locationReady || !events) return;
+    if(minute>=1439)minute=0;
     $('play').textContent='Tạm dừng';$('play').dataset.playing='true';
-    playing=setInterval(()=>{const b=bounds();minute=Math.min(b.end,minute+3);draw();if(minute>=b.end)stop();},100);
+    playing=setInterval(()=>{minute=Math.min(1439,minute+3);draw();if(minute>=1439)stop();},100);
   };
   globalThis.onSolarDayChanged = () => {
     $('panel-explanation').hidden=true;
@@ -348,7 +358,7 @@
     const {start,end}=bounds();
     if (!yearAdvancing) minute=Math.max(start,Math.min(end,minute));
     $('time').min=0;$('time').max=1439;
-    $('play').disabled=!events?.daylight;
+    $('play').disabled=!events;
     document.querySelector('.time-ticks').textContent=events?.daylight===0 ? 'Không có ánh sáng ban ngày' : events?.daylight===1440 ? 'Mặt trời không lặn · 00:00 — 23:59' : `Mọc ${fmt(events.rise)} — Lặn ${fmt(events.set)}`;
     $('panel-advice').textContent='Gợi ý áp dụng cho ngày và vị trí đang chọn. Bấm gợi ý để tính lại.';
   };
@@ -398,33 +408,13 @@
       $('panel-explanation').hidden=true;
       $('panel-advice').textContent='Mô phỏng đã thay đổi. Bấm gợi ý để tính lại theo cấu hình mới.';
     }
-    if (!ctx || document.hidden) return;
+    if (document.hidden) return;
     if(follow && globalThis.compassState?.ready) yaw=heading*R;
     $('panel-view-status').textContent=follow ? (globalThis.compassState?.ready ? '3D đang xoay theo la bàn thiết bị.' : 'Bấm Theo la bàn thiết bị để bật; xem trạng thái ở nhóm La bàn thiết bị.') : '3D đang xoay bằng tay. Hướng nhà không đổi khi xoay góc nhìn.';
     const c=configuration(), width=canvas.clientWidth, height=canvas.clientHeight;
     if (!width || !height) return;
-    const dpr=Math.min(window.devicePixelRatio||1,globalThis.lowRenderQuality?1:2);
-    if(canvas.width!==Math.round(width*dpr))canvas.width=Math.round(width*dpr);
-    if(canvas.height!==Math.round(height*dpr))canvas.height=Math.round(height*dpr);
-    ctx.setTransform(dpr,0,0,dpr,0,0);
     const dark=document.documentElement.dataset.theme==='dark';
-    const sky=ctx.createLinearGradient(0,0,0,height);sky.addColorStop(0,dark?'#142c3e':'#e4eff2');sky.addColorStop(1,dark?'#253d38':'#f7f7ed');ctx.fillStyle=sky;ctx.fillRect(0,0,width,height);
-    const cosYaw=Math.cos(yaw),sinYaw=Math.sin(yaw),cosPitch=Math.cos(pitch),sinPitch=Math.sin(pitch);
-    const scale=zoom*Math.min(width/86,height*.30/(34*Math.sin(pitch)+2),height*.55/32), buildingHeight=(c.floors+1)*3.2;
-    function project([x,y,z]) {
-      const rx=x*cosYaw+z*sinYaw, rz=-x*sinYaw+z*cosYaw;
-      return [width/2+rx*scale,height*.65+(rz*sinPitch-y*cosPitch)*scale,rz*cosPitch+y*sinPitch];
-    }
-    function polygon(points,fill,stroke='#879b96',lineWidth=1) {
-      ctx.beginPath();points.forEach((p,i)=>{const [x,y]=project(p);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
-      if(fill){ctx.closePath();ctx.fillStyle=fill;ctx.fill();}ctx.strokeStyle=stroke;ctx.lineWidth=lineWidth;ctx.stroke();
-    }
-    polygon([[-18,0,-18],[18,0,-18],[18,0,18],[-18,0,18]],dark?'#30473f':'#e0e8d9');
-    for(let v=-16;v<=16;v+=4){polygon([[v,0,-18],[v,0,18]],null,dark?'#41564d':'#c7d4c2');polygon([[-18,0,v],[18,0,v]],null,dark?'#41564d':'#c7d4c2');}
-    ctx.font='600 12px system-ui';ctx.textAlign='center';ctx.fillStyle=dark?'#ecdfb8':'#405c4e';
-    polygon(Array.from({length:73},(_,i)=>G.vector(i*5,0).map(v=>v*32)),null,dark?'#9daea1':'#8c9f8c');
-    for(let a=0;a<360;a+=10)polygon([G.vector(a,0).map(v=>v*31),G.vector(a,0).map(v=>v*32)],null,'#8c9f8c',a%30===0?2:1);
-    ['BẮC · 0°','ĐÔNG · 90°','NAM · 180°','TÂY · 270°'].forEach((text,i)=>{const p=G.vector(i*90,0).map(v=>v*34);const [x,y]=project(p);ctx.fillText(globalThis.solText?.(text)||text,x,y);});
+    const buildingHeight=(c.floors+1)*3.2;
     const rotate=p=>G.rotate(p,c.house);
     const shared=sharedScene();
     const {modules,neighbors,buildings,roofFaces}=shared,panel=modules[0];
@@ -436,17 +426,6 @@
       const key=`${$('date').value},${lat},${lon},${offset}`;
       if(key!==orbitKey){orbitKey=key;orbit=Array.from({length:145},(_,i)=>Solar.position($('date').value,i*10,lat,lon,offset)).filter(s=>s.altitude>=0).map(s=>G.vector(s.azimuth,s.altitude).map(v=>v*30));}
 
-      if(sun.altitude>0) {
-        ctx.beginPath();
-        for (const face of [...buildings.map(buildingRoof), ...roofFaces, ...modules,...shared.obstacleFaces.map(f=>f.p)]) {
-          const points=G.shadow(face,sun).map(project);
-          // Consistent winding keeps overlapping silhouettes filled as a union.
-          const area=points.reduce((sum,p,i)=>{const q=points[(i+1)%points.length];return sum+p[0]*q[1]-q[0]*p[1];},0);
-          if(area<0)points.reverse();
-          points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
-        }
-        ctx.fillStyle=dark?'#071911b3':'#1a302b80';ctx.fill();
-      }
       const incidence=G.incidence(sun,c.bearing,c.tilt);
       $('panel-incidence').textContent=`${Math.round(incidence*100)}%`;
       $('panel-angle').textContent=sun.altitude>0?`${G.angle(sun,c.bearing,c.tilt).toFixed(1)}°`:'Dưới chân trời';
@@ -464,7 +443,7 @@
     }
     const exposure=needsMask ? shadeFor(shared,sun) : null;
     if(!faceCache || faceCache.scene!==shared || faceCache.exposure!==exposure || faceCache.light!==light){
-      const faces=[...shared.obstacleFaces];
+      const faces=shared.obstacleFaces.map(face=>({...face,label:'Vật cản'}));
       for(const building of buildings) {
         const top=buildingRoof(building);
         for(let floor=0;floor<Math.round(building.height/3.2);floor++) {
@@ -493,72 +472,67 @@
       if(exposure){
         for(const cell of exposure.cells){
           if(!cell.lit)shaded++;
-          faces.push({p:cell.p,color:cell.lit?`hsl(204 43% ${24+light*24}%)`:'#142c3b',stroke:'#81b1c2'});
+          faces.push({label:'Tấm pin',p:cell.p,color:cell.lit ? `hsl(${Math.round(18+36*light)},92%,55%)` : '#5c407c',stroke:'#81b1c2'});
         }
       }else{
-        for(const module of modules)faces.push({p:module,color:'#244860',stroke:'#81b1c2'});
+        for(const module of modules)faces.push({label:'Tấm pin',p:module,color:'#244860',stroke:'#81b1c2'});
       }
       for(const module of modules)for(const post of G.supports(module,buildingHeight,c.roof,c.house,c.width))faces.push({p:post,stroke:'#738887'});
       faceCache={scene:shared,exposure,light,faces,shaded};
     }
     shaded=faceCache.shaded;
-    let image;
-    if(gpu){
-      try{image=gpu.draw(faceCache.faces,colorOf,{width,height,dpr,scale,yaw,pitch});}
-      catch{gpu.dispose();gpu=null;}
-    }
-    if(!image){
-      if(surface.width!==canvas.width)surface.width=canvas.width;
-      if(surface.height!==canvas.height)surface.height=canvas.height;
-      const pixels=DepthRenderer.rasterize(surface.width,surface.height,faceCache.faces,p=>{const v=project(p);return [v[0]*dpr,v[1]*dpr,v[2]];},colorOf,rasterWorkspace);
-      surfaceContext.putImageData(new ImageData(pixels,surface.width,surface.height),0,0);
-      image=surface;
-    }
-    ctx.drawImage(image,0,0,width,height);
     $('panel-shade').textContent=sun && sun.altitude>0 && light<=1e-12 ? 'Quay khỏi nắng' : exposure ? `≈ ${Math.round(shaded/(36*c.count)*100)}%` : !sun?'Chờ vị trí mặt trời':sun.altitude<=0?'Ban đêm':lightingCache?.failed?'Không lấy được bóng che':'Đang tính bóng che…';
     if(sun && light>1e-12 && !exposure)$('panel-incidence').textContent='—';
     else if(sun)$('panel-incidence').textContent=`${Math.round(light*(1-shaded/(36*c.count))*100)}%`;
-    // Draw the enlarged celestial arc over geometry so tall houses cannot hide it.
-    if(showSunPath && orbit.length && sun) {ctx.setLineDash([5,4]);polygon(orbit,null,'#bd8a23',2.5);ctx.setLineDash([]);}
-    if(sun) {
-      for(const [time,label,color] of [[events.rise,'Mọc','#397c58'],[events.set,'Lặn','#ba7247']]) {
-        if(time===null)continue;
-        const position=Solar.position($('date').value,time,lat,lon,offset);
-        const [x,y]=project(G.vector(position.azimuth,0).map(v=>v*30));
-        ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
-        ctx.fillText(`${globalThis.solText?.(label)||label} ${fmt(time)}`,x,y-10);
-      }
+
+    const radial=(a,r)=>G.vector(a,0).map(v=>v*r);
+    const paths=[{p:Array.from({length:73},(_,i)=>radial(i*5,32)),stroke:'#8c9f8c'}];
+    for(let v=-16;v<=16;v+=4){
+      paths.push({p:[[v,0,-18],[v,0,18]],stroke:'#607567'},{p:[[-18,0,v],[18,0,v]],stroke:'#607567'});
     }
-    const normal=G.vector(c.bearing,90-c.tilt),center=panel[0].map((v,i)=>(v+panel[2][i])/2);
-    polygon([center,center.map((v,i)=>v+normal[i]*4)],null,'#efaa3d',2);
-    if(sun && sun.altitude>=0){
-      const s=G.vector(sun.azimuth,sun.altitude).map(v=>v*30);
-      ctx.setLineDash([5,6]);polygon([s,center],null,'#dca63e',2);ctx.setLineDash([]);
-      const [x,y]=project(s);ctx.beginPath();ctx.arc(x,y,12,0,Math.PI*2);ctx.fillStyle='#efbd55';ctx.fill();
-      ctx.beginPath();ctx.arc(x,y,21,0,Math.PI*2);ctx.fillStyle='#efbd5533';ctx.fill();
+    for(let a=0;a<360;a+=10)paths.push({p:[radial(a,31),radial(a,32)],stroke:'#8c9f8c'});
+    if(showSunPath && sun)for(let i=1;i<orbit.length;i++){
+      const start=orbit[i-1],end=orbit[i];
+      paths.push({p:[start,start.map((v,axis)=>v+.65*(end[axis]-v))],stroke:'#cc962e'});
     }
+    const center=shared.panels[0].position,normal=shared.panels[0].normal;
+    paths.push({p:[center,center.map((v,i)=>v+normal[i]*4)],stroke:'#efaa3d'});
+    const sunlight=sun && sun.altitude>=0?G.vector(sun.azimuth,sun.altitude).map(v=>v*30):null;
+    if(sunlight)paths.push({p:[sunlight,center],stroke:'#dca63e'});
+    const labels=['BẮC · 0°','ĐÔNG · 90°','NAM · 180°','TÂY · 270°'].map((text,i)=>({point:radial(i*90,34),text:globalThis.solText?.(text)||text}));
+    if(sun)for(const [t,text] of [[events.rise,'Mọc'],[events.set,'Lặn']]){
+      if(t!==null)labels.push({point:radial(Solar.position($('date').value,t,lat,lon,offset).azimuth,30),color:text==='Mọc'?(dark?'#85c99c':'#336b45'):(dark?'#edab79':'#904720'),text:(globalThis.solText?.(text)||text)+' '+fmt(t)});
+    }
+    if(faceCache.dark!==dark || !faceCache.surfaces){
+      faceCache.dark=dark;
+      faceCache.surfaces=[{p:[[-18,-.03,-18],[-18,-.03,18],[18,-.03,18],[18,-.03,-18]],color:dark?'#526858':'#e0e8d9',label:'Mặt đất'},...faceCache.faces];
+    }
+    frame={faces:faceCache.surfaces,paths,labels,sun:sunlight,sky:null};
+    drawCamera();
   }
-  if(!ctx) $('panel-advice').textContent='Trình duyệt không hỗ trợ canvas. Bạn vẫn có thể chỉnh thông số và tính sản lượng.';
   const pointers=new Map();
+
   function setZoom(value) {
     zoom=Math.max(.5,Math.min(4,value));
     $('panel-zoom-label').textContent=`${Math.round(zoom*100)}%`;
     $('panel-zoom-out').disabled=zoom<=.5;
     $('panel-zoom-in').disabled=zoom>=4;
-    scheduleRender();
+    scheduleCamera();
   }
   const distance=()=>{const [a,b]=[...pointers.values()];return Math.hypot(a.x-b.x,a.y-b.y);};
   canvas.addEventListener('contextmenu',e=>e.preventDefault());
   canvas.addEventListener('pointerdown',e=>{
     if(e.pointerType==='mouse' && ![0,2].includes(e.button))return;
+    $('panel-hit').hidden=true;
     manual();pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove',e=>{
     const old=pointers.get(e.pointerId);if(!old)return;
     const before=pointers.size===2?distance():0;
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(pointers.size===2){if(before>0)setZoom(zoom*distance()/before);return;}
-    yaw+=(e.clientX-old.x)*.008;pitch=Math.max(.05,Math.min(Math.PI/2,pitch+(e.clientY-old.y)*.006));scheduleRender();
+    if(pointers.size===2){panX+=(e.clientX-old.x)/2;panY+=(e.clientY-old.y)/2;if(before>0)setZoom(zoom*distance()/before);return;}
+    if(e.buttons===2 || e.shiftKey){panX+=e.clientX-old.x;panY+=e.clientY-old.y;scheduleCamera();return;}
+    yaw+=(e.clientX-old.x)*.008;pitch=Math.max(.05,Math.min(Math.PI/2,pitch+(e.clientY-old.y)*.006));scheduleCamera();
   });
   for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,e=>pointers.delete(e.pointerId));
   canvas.addEventListener('wheel',e=>{e.preventDefault();setZoom(zoom*Math.exp(-Math.max(-100,Math.min(100,e.deltaY))*.003));},{passive:false});
