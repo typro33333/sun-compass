@@ -16,6 +16,7 @@ const visitors = createVisitorLogger({ redis, log: line => { const entry = JSON.
 // Explicit public routes keep repository files outside the web root.
 const assets = new Map(process.env.SOL_BUILD_ASSETS ? JSON.parse(process.env.SOL_BUILD_ASSETS) : [
   ['/', 'index.html'],
+  ['/roof-preview.webp','roof-preview.webp'],
   ['/index.html', 'index.html'],
   ['/privacy', 'privacy.html'], ['/privacy/', 'privacy.html'],
   ['/system-sizing', 'system-sizing.html'],

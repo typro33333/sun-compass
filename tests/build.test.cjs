@@ -15,26 +15,15 @@ for(const name of ['index.html','system-sizing.html','panel-dimensions.html']) {
   }
 }
 
-// Run the actual standalone page scripts in browser order. Asset existence alone
-// does not detect a CommonJS wrapper that never initializes PanelGeometry.
-const catalogBody = {};
-const navStub = {addEventListener(){}, querySelectorAll(){return [];}};
-const catalogContext = vm.createContext({document:{
-  addEventListener(){},
-  getElementById(id){return id==='module-catalog-body' ? catalogBody : navStub;}
-}});
-catalogContext.window=catalogContext;
+// The catalog must be readable without executing scripts, and match the simulation data.
 const catalogPage=fs.readFileSync(path.join(root,'dist/panel-dimensions.html'),'utf8');
-for (const [,script] of catalogPage.matchAll(/<script src="([^"]+)"/g)) {
-  if (script===find('theme') || script===find('i18n')) continue;
-  vm.runInContext(fs.readFileSync(path.join(root,'dist',script),'utf8'),catalogContext);
-}
+const catalogBody=catalogPage.match(/<tbody id="module-catalog-body">([\s\S]*?)<\/tbody>/)[1];
 const catalog = require('../dist/panel-geometry.js').moduleCatalog;
-assert.equal((catalogBody.innerHTML.match(/<tr>/g)||[]).length,catalog.length);
+assert.equal((catalogBody.match(/<tr /g)||[]).length,catalog.length);
 for (const row of catalog) {
-  assert(catalogBody.innerHTML.includes(row.model));
-  assert(catalogBody.innerHTML.includes(row.source));
-  assert(catalogBody.innerHTML.includes(`${Math.round(row.length*1000)} × ${Math.round(row.width*1000)} mm`));
+  assert(catalogBody.includes(row.model));
+  assert(catalogBody.includes(row.source));
+  assert(catalogBody.includes(`${Math.round(row.length*1000)} × ${Math.round(row.width*1000)} mm`));
 }
 
 for (const base of ['app','theme','style','favicon']) assert(find(base));

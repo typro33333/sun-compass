@@ -20,7 +20,7 @@
   try {savedState=PlannerState.load(localStorage);} catch {}
   function snapshot() {
     return {version:1,config:configuration(),positions:getPositions(Number(controls.count.value)),view:{yaw,pitch,zoom},
-      location:locationReady?{lat,lon,offset}:savedState?.location,
+      location:locationReady && !globalThis.exampleSolarLocation?{lat,lon,offset}:savedState?.location,
       energy:{kwp:Number($('energy-kwp').value),loss:0,reserve:$('energy-reserve').checked,system:globalThis.getStoredEnergySystem(),planning:globalThis.storedPlanningScenario()}};
   }
   function saveState() {
@@ -336,6 +336,7 @@
   for (const id of ['lat','lon']) $(id).addEventListener('change',()=>{
     if (!['lat','lon'].every(key=>$(key).value!=='' && $(key).checkValidity())) return;
     lat=Number($('lat').value);lon=Number($('lon').value);locationReady=true;
+    globalThis.exampleSolarLocation=false;
     $('location-name').textContent='Tọa độ đã chọn';
     $('location-status').textContent='Đang sử dụng tọa độ nhập thủ công.';
     globalThis.setGPSStatus?.('saved','Đang dùng tọa độ nhập thủ công. Bấm để lấy GPS.');
@@ -576,6 +577,7 @@
     if (!automaticTimezone) offset=savedState.location.offset;
     $('lat').value=lat;$('lon').value=lon;
     setCurrentTime();locationReady=true;
+    globalThis.exampleSolarLocation=false;
     $('location-name').textContent='Vị trí mô phỏng đã lưu';
     $('location-status').textContent='Đã khôi phục vị trí và cấu hình mô phỏng trên trình duyệt này.';
     globalThis.setGPSStatus?.('saved','Đang dùng vị trí đã lưu. Bấm để lấy GPS hiện tại.');
@@ -618,4 +620,12 @@
     finally {input.value='';$('planner-import').disabled=input.disabled=false;}
   });
   normalizePanels();syncFromForm();initialized=true;labels();setZoom(zoom);
+  const catalogWatts=Number(new URLSearchParams(location.search).get('watts'));
+  if(G.moduleFor(catalogWatts)){
+    controls.watts.value=String(catalogWatts);
+    controls.watts.dispatchEvent(new Event('input',{bubbles:true}));
+    const url=new URL(location.href);
+    url.searchParams.delete('watts');
+    history.replaceState(history.state,'',url);
+  }
 })();

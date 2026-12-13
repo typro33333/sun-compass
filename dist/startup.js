@@ -48,6 +48,14 @@
     icon.setAttribute('aria-busy',String(state==='pending'));
   };
   function failure(message) {
+    if(!locationReady){
+      lat=10.8231;lon=106.6297;
+      $('lat').value=lat;$('lon').value=lon;
+      locationReady=true;globalThis.exampleSolarLocation=true;
+      $('location-name').textContent='TP.HCM · Vị trí tham khảo';
+      setCurrentTime();refresh();
+    }
+    if(globalThis.exampleSolarLocation)message+=' Đang hiển thị mô phỏng tham khảo tại TP.HCM.';
     setGPSStatus('error',message);
     $('location-status').textContent = message;
     $('location-retry').textContent = 'Thử lại GPS';
@@ -68,6 +76,7 @@
     navigator.geolocation.getCurrentPosition(position => {
       if(request!==gpsRequest || plannerRevision!==globalThis.plannerLocationRevision)return;
       globalThis.recordSolarActivity?.('gps_ready', position.coords);
+      globalThis.exampleSolarLocation=false;
       lat = position.coords.latitude;
       lon = position.coords.longitude;
       $('lat').value = lat.toFixed(4);

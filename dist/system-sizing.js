@@ -20,7 +20,7 @@
       initial=null;
       if(current!==revision)return;
       document.getElementById('sizing-pv').textContent=`${r.panels} tấm · ${r.pvKwp.toFixed(2)} kWp`;
-      document.getElementById('sizing-inverter').textContent=`${r.inverterKw} kW${r.batteryKwh?' · Hybrid':''}`;
+      document.getElementById('sizing-inverter').textContent=`${r.inverterKw} kW${r.batteryKwh?' · Hybrid':' · On-grid'}`;
       document.getElementById('sizing-battery').textContent=`${r.batteryKwh} kWh`;
       document.getElementById('sizing-detail').textContent=`PV cần tạo ${r.requiredEnergy.toFixed(1)} kWh/ngày, gồm điện ban ngày và điện sạc bù hao hụt. Cấu hình làm tròn tạo khoảng ${r.production.toFixed(1)} kWh/ngày theo giả định. Lưu trữ cấp ${r.storedLoad.toFixed(1)} kWh cho ban đêm; còn ${r.gridNight.toFixed(1)} kWh/đêm lấy từ lưới theo mục tiêu đã chọn.`;
       document.getElementById('sizing-caveat').textContent=(r.peakKnown?'Inverter sơ bộ đã xét tải đồng thời bạn nhập.':'Chưa có tải đồng thời: inverter chỉ được chọn sơ bộ theo PV; nhập kW tải đỉnh để kiểm tra thêm.')+' Cần đối chiếu công suất sạc/xả pin, giới hạn PV/MPPT và dòng khởi động của thiết bị.'+(r.panels>30?' Gợi ý vượt 30 tấm, ngoài giới hạn mô phỏng mái hiện tại.':'');

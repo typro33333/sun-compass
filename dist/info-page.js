@@ -10,23 +10,15 @@
   if (catalog) {
     const query = document.getElementById('catalog-query');
     const status = document.getElementById('catalog-status');
-    const modules = globalThis.PanelGeometry?.moduleCatalog;
-    if (modules) {
-      catalog.innerHTML = modules.map(m => `<tr><td>${m.min}–${m.max} W</td><td>${Math.round(m.length*1000)} × ${Math.round(m.width*1000)} mm</td><td><a href="${m.source}" target="_blank" rel="noreferrer">${m.model}</a></td></tr>`).join('');
-      query.addEventListener('input', () => {
-        const term = query.value.trim().toLowerCase();
-        const watts = /^(\d+)\s*w?$/.exec(term);
-        modules.forEach((module, index) => {
-          catalog.rows[index].hidden = watts
-            ? Number(watts[1]) < module.min || Number(watts[1]) > module.max
-            : !module.model.toLowerCase().includes(term);
-        });
-        status.textContent = catalog.querySelector('tr:not([hidden])') ? '' : 'Không tìm thấy tấm pin phù hợp.';
-      });
-    } else {
-      query.disabled = true;
-      status.textContent = 'Không tải được danh mục tấm pin.';
-    }
+    query.addEventListener('input', () => {
+      const term=query.value.trim().toLowerCase();
+      const watts=/^(\d+)\s*w?$/.exec(term);
+      for(const row of catalog.rows){
+        row.hidden=watts ? +watts[1]<+row.dataset.min || +watts[1]>+row.dataset.max
+          : !row.cells[2].textContent.toLowerCase().includes(term);
+      }
+      status.textContent=catalog.querySelector('tr:not([hidden])')?'':'Không tìm thấy tấm pin phù hợp.';
+    });
   }
   document.addEventListener('DOMContentLoaded', () => {
     const input = document.getElementById('share-activity');
@@ -35,5 +27,19 @@
     input.addEventListener('change', () => {
       try { localStorage.setItem('sol-share-activity', input.checked ? 'yes' : 'no'); } catch { input.checked = false; }
     });
+    const remove=document.getElementById('delete-activity');
+    remove.onclick=async()=>{
+      input.checked=false;
+      input.dispatchEvent(new Event('change'));
+      remove.disabled=true;input.disabled=true;
+      const status=document.getElementById('delete-activity-status');
+      try {
+        const response=await fetch('/api/activity',{method:'DELETE'});
+        if(!response.ok)throw Error();
+        status.textContent='Đã xóa hoạt động gắn với cookie hiện tại.';
+      } catch {
+        status.textContent='Chưa xóa được dữ liệu. Vui lòng thử lại.';
+      } finally {remove.disabled=false;input.disabled=false;}
+    };
   });
 })();

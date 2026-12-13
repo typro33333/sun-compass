@@ -985,3 +985,9 @@ body.calculator-page .timeline-card .simulation-grid .daily-timeline .play-actio
   .view-switch .full-label { display: none; }
   .compass-heading-actions .view-switch button { padding-inline: 8px; }
 }
+
+.home-hero .home-visual { padding: 0; overflow: hidden; }
+.home-visual img { display: block; width: 100%; height: auto; }
+.household-examples { display: grid; gap: 8px; }
+.household-examples a { flex-direction: column; align-items: flex-start; justify-content: center; padding: 10px 14px; border: 1px solid var(--ui-border); border-radius: 10px; background: var(--ui-surface); text-decoration: none; }
+.household-examples a:hover strong { text-decoration: underline; }

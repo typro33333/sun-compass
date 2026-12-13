@@ -1,3 +1,4 @@
+import { plannerPage } from '../lib/planner-page.mjs';
 import {readFileSync} from 'node:fs';
 import { createHash } from 'node:crypto';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
@@ -44,8 +45,9 @@ let productionHtml = html.replace(/<script src="([^"]+)"><\/script>/g, (tag, nam
   return '<script src="app.js"></script>';
 });
 await build({entrypoints:[new URL('dist/roof-gpu.js',root).pathname],target:'browser',format:'esm',outdir:new URL('dist/',output).pathname,naming:'roof-gpu.js',banner:'/*! '+readFileSync(new URL('node_modules/three/LICENSE',root),'utf8')+' */'});
+await cp(new URL('dist/roof-preview.webp', root), new URL('dist/roof-preview.webp', output));
 await cp(new URL('dist/favicon.svg', root), new URL('dist/favicon.svg', output));
-const routes = [['/','index.html'], ['/index.html','index.html'], ['/sun-compass','compass.html'], ['/sun-compass/','compass.html'], ['/solar-calculator','planner.html'], ['/solar-calculator/','planner.html']];
+const routes = [['/roof-preview.webp','roof-preview.webp'], ['/','index.html'], ['/index.html','index.html'], ['/sun-compass','compass.html'], ['/sun-compass/','compass.html'], ['/solar-calculator','planner.html'], ['/solar-calculator/','planner.html']];
 const extraPages = ['privacy.html','system-sizing.html','panel-dimensions.html'];
 const pageHtml = new Map(await Promise.all(['index.html',...extraPages].map(async name => [name, await readFile(new URL('dist/'+name, root),'utf8')])));
 pageHtml.set('compass.html',productionHtml.replace('src="app.js"','src="compass.js"'));
@@ -74,7 +76,7 @@ for (const name of ['theme.js','app.js','compass.js','roof-gpu.js','style.css','
 }
 const browserAsset = publicFiles.find(name => name.startsWith('app.'));
 productionHtml = productionHtml.replace('</head>', `<link rel="preload" as="script" href="${browserAsset}"></head>`);
-await writeFile(new URL('dist/planner.html', output), productionHtml);
+await writeFile(new URL('dist/planner.html', output), plannerPage(productionHtml));
 for (const [name, content] of pageHtml) await writeFile(new URL('dist/'+name,output),content);
 for (const name of publicFiles) {
   const bytes = await readFile(new URL('dist/' + name, output));
