@@ -60,7 +60,7 @@ const assets = new Map(process.env.SOL_BUILD_ASSETS ? JSON.parse(process.env.SOL
 const binary=new URL(process.env.SOL_BUILD_ASSETS?'./solar-calc':'./build/solar-calc',import.meta.url).pathname;
 const calculator=startCalculator({binary,redis,externalSocket:process.env.SOL_CALC_SOCKET});
 const stopNews=startNews(redis);
-const handle = createHttpHandler({ news:()=>publishedNews(redis), calculator, assets, forecast, visitors, logger,
+const handle = createHttpHandler({ siteUrl:process.env.PUBLIC_SITE_URL, news:()=>publishedNews(redis), calculator, assets, forecast, visitors, logger,
   fileResponse: createStaticResponse(new URL('./dist/', import.meta.url)),
 });
 try {
