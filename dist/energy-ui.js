@@ -53,9 +53,6 @@ globalThis.invalidateSolarPrediction = () => {
   $('energy-status').textContent = 'Thông số đã đổi. Bấm tính để cập nhật sản lượng.';
 };
 energyForm.addEventListener('input', globalThis.invalidateSolarPrediction);
-energyForm.addEventListener('invalid', event => {
-  if (Object.values(systemFields).some(fields=>Object.values(fields).includes(event.target.id)) && !['inverter-ac','inverter-pv'].includes(event.target.id)) $('inverter-advanced').open=true;
-}, true);
 $('energy-preview-open').onclick = () => {
   energyDialog.scrollIntoView({ behavior: 'smooth', block: 'start' });
   $('energy-location').textContent = `${$('location-name').textContent} · ${lat.toFixed(4)}, ${lon.toFixed(4)} · UTC${offset >= 0 ? '+' : ''}${offset}`;
@@ -89,6 +86,8 @@ function syncPlanningFields(){
 }
 $('planning-enabled').addEventListener('change',syncPlanningFields);
 function planValues(){return Object.fromEntries(planningKeys.map(key=>[key,Number($('planning-'+key).value)]));}
+let surveyForecast;
+globalThis.currentSurveyForecast=()=>surveyForecast && !$('energy-result').hidden && surveyForecast.key===forecastInputKey()?surveyForecast:null;
 function planningScenario(){return $('planning-enabled').checked?planValues():null;}
 globalThis.storedPlanningScenario=()=>{
   const enabled=$('planning-enabled').checked;
@@ -120,7 +119,7 @@ async function calculateEnergy() {
     return;
   }
   const kwp = Number($('energy-count').value)*Number($('energy-watts').value)/1000;
-  if (!Number.isInteger(Number($('energy-count').value)) || Number($('energy-count').value)<1 || Number($('energy-count').value)>30 || !PanelGeometry.moduleFor(Number($('energy-watts').value))) return;
+  if (!Number.isInteger(Number($('energy-count').value)) || Number($('energy-count').value)<1 || Number($('energy-count').value)>30 || !PanelGeometry.moduleFor(Number($('energy-watts').value),globalThis.getEnergyScene().config.module)) return;
   $('energy-location').textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)} · UTC${offset >= 0 ? '+' : ''}${offset}`;
   const day = today();
   // The selected UTC offset defines today's midnight; ignore simulation date/time.
@@ -175,6 +174,7 @@ async function calculateEnergy() {
     renderEnergyAnalysis(result, forecastLocation.offset);
     const useReserve = $('energy-reserve').checked && reserve !== null;
     const output = useReserve ? reserve.kwh : result.kwh;
+    surveyForecast={day,key:inputKey,kwh:output,shade:result.shadeLossKwh};
     const reduction = useReserve ? reserve.percent : 0;
     const weatherLabel = reserve === null ? 'Thiếu dự báo mây/mưa; giữ sản lượng gốc' : result.kwh === 0 ? 'Không có bức xạ tạo điện' : `${reserve.cloudCover >= 50 ? 'Nhiều mây' : 'Ít mây'}${reserve.rain ? ' · Có mưa' : ' · Không mưa'}`;
     $('energy-weather').textContent = `${weatherLabel} · Giảm dự phòng ${reduction.toFixed(1)}% · Gốc ${result.kwh.toFixed(1)} kWh → ${output.toFixed(1)} kWh`;

@@ -97,15 +97,16 @@ func stringPower(in *energyInput, exposure ExposureResult, power [30]float64, ra
 		var sums, counts [6]float64
 		face := in.Scene.Panels[i]
 		u, v := minus3(face[1], face[0]), minus3(face[3], face[0])
+		grid := int(math.Sqrt(float64(len(cell.Cells))))
 		for j, lit := range cell.Cells {
-			axis := j % 6
+			axis := j % grid
 			if dot3(u, u) > dot3(v, v) {
-				axis = j / 6
+				axis = j / grid
 			}
-			// A sample can straddle two strips when their count does not divide six.
+			// A sample can straddle two strips when their count does not divide the sample grid.
 			left, right := axis*divisions, (axis+1)*divisions
-			for group := left / 6; group <= (right-1)/6; group++ {
-				overlap := float64(min(right, (group+1)*6) - max(left, group*6))
+			for group := left / grid; group <= (right-1)/grid; group++ {
+				overlap := float64(min(right, (group+1)*grid) - max(left, group*grid))
 				counts[group] += overlap
 				if lit {
 					sums[group] += overlap

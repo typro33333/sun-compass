@@ -39,10 +39,11 @@ func (s *ExposureScene) prepareVisibility(ctx context.Context) error {
 	s.sky = make([]float64, len(s.Panels))
 	var total float64
 	// Equal solid-angle bins in azimuth and sine of altitude, cosine-weighted on the panel.
-	for ring := 0; ring < 4; ring++ {
-		altitude := math.Asin((float64(ring)+.5)/4) / radians
-		for sector := 0; sector < 12; sector++ {
-			e, err := s.expose(ctx, SunPosition{Altitude: altitude, Azimuth: (float64(sector) + .5*float64(ring%2)) * 30}, 2, false)
+	const rings, sectors = 6, 16
+	for ring := 0; ring < rings; ring++ {
+		altitude := math.Asin((float64(ring)+.5)/rings) / radians
+		for sector := 0; sector < sectors; sector++ {
+			e, err := s.expose(ctx, SunPosition{Altitude: altitude, Azimuth: (float64(sector) + .5*float64(ring%2)) * (360.0 / sectors)}, 2, false)
 			if err != nil {
 				return err
 			}

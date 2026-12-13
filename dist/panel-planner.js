@@ -38,6 +38,7 @@
     return JSON.stringify([globalThis.plannerLocationRevision,configuration(),getPositions(Number(controls.count.value)),$('date').value,lat,lon,offset]);
   }
   let gpu,faceCache,frame,panX=0,panY=0;
+  const handheld=globalThis.matchMedia?.('(pointer: coarse) and (max-width: 900px)');
   function viewScale(){
     return zoom*Math.min(canvas.clientWidth/86,canvas.clientHeight*.30/(34*Math.sin(pitch)+2),canvas.clientHeight*.55/32);
   }
@@ -46,7 +47,7 @@
     const width=canvas.clientWidth,height=canvas.clientHeight;
     if(!width || !height)return;
     const scale=viewScale();
-    gpu(frame,{width,height,scale,yaw,pitch,panX,panY,focusHeight:(Number(controls.floors.value)+1)*3.2,dpr:Math.min(window.devicePixelRatio||1,globalThis.lowRenderQuality?1:2)});
+    gpu(frame,{width,height,scale,yaw,pitch,panX,panY,focusHeight:(Number(controls.floors.value)+1)*3.2,dpr:Math.min(window.devicePixelRatio||1,globalThis.lowRenderQuality?1:handheld?.matches?1.25:2)});
   }
   let cameraPending=false,cameraSaveTimer;
   function scheduleCamera(){
@@ -70,9 +71,9 @@
   }else loadRenderer();
   function getPositions(count,automatic=false) {
     const c=configuration();
-    const key=JSON.stringify([count,automatic,c.bearing-c.house,c.length,c.width,c.watts,c.outline,placedPanels]);
+    const key=JSON.stringify([count,automatic,c.bearing-c.house,c.length,c.width,c.watts,c.module,c.outline,placedPanels]);
     if(key===positionCacheKey)return positionCache;
-    const module=G.moduleFor(c.watts);
+    const module=G.moduleFor(c.watts,c.module);
     const positions=!automatic && placedPanels && placedPanels.length===count && G.validPlacement(placedPanels,c.bearing-c.house,c.length,c.width,module,c.outline)
       ? placedPanels : G.packPanels(count,c.bearing-c.house,c.length,c.width,module,c.outline);
     positionCacheKey=key;positionCache=positions;return positions;
@@ -98,7 +99,7 @@
     if(e.key==='Escape') { settingsPanel.open=false;settingsToggle.focus(); }
   });
   function configuration() {
-    return {...Object.fromEntries(Object.entries(controls).map(([k,node])=>[k,Number(node.value)])),...(outline?{outline}:{}),...(obstacles.length?{obstacles}: {})};
+    return {...(globalThis.selectedPVModule?.watts===Number(controls.watts.value)?{module:globalThis.selectedPVModule}:{}),...Object.fromEntries(Object.entries(controls).map(([k,node])=>[k,Number(node.value)])),...(outline?{outline}:{}),...(obstacles.length?{obstacles}: {})};
   }
   function sharedScene() {
     const c=configuration(),positions=getPositions(c.count),key=JSON.stringify([c,positions]);
@@ -109,14 +110,14 @@
   function normalizePanels() {
     const key=JSON.stringify([configuration(),placedPanels,$('energy-count').value,$('energy-kwp').value]);
     if(key===normalizationKey)return;
-    const c=configuration(),module=G.moduleFor(c.watts);
+    const c=configuration(),module=G.moduleFor(c.watts,c.module);
     if(!module)return;
     if(!placedPanels || placedPanels.length!==c.count || !G.validPlacement(placedPanels,c.bearing-c.house,c.length,c.width,module,c.outline)) {
       placedPanels=G.packPanels(c.count,c.bearing-c.house,c.length,c.width,module,c.outline);
       controls.count.value=placedPanels.length;controls.x.value=controls.z.value=0;
     }
     const count=placedPanels.length,kwp=count*c.watts/1000;
-    const nextCapacityKey=JSON.stringify([c.width,c.length,c.bearing-c.house,c.watts,c.outline]);
+    const nextCapacityKey=JSON.stringify([c.width,c.length,c.bearing-c.house,c.watts,c.module,c.outline]);
     if(nextCapacityKey!==capacityKey){capacityKey=nextCapacityKey;capacity=G.packPanels(30,c.bearing-c.house,c.length,c.width,module,c.outline).length;}
     $('energy-count').max=controls.count.max=30;
     if(initialized && Math.abs(Number($('energy-kwp').value)-kwp)>1e-9)globalThis.invalidateSolarPrediction?.();
@@ -177,7 +178,7 @@
       $('energy-preview').hidden = true;
     }
     if(['count','bearing','length','width','watts'].includes(key) && placedPanels) {
-      if(placedPanels.length!==Number(controls.count.value) || !G.validPlacement(placedPanels,configuration().bearing-configuration().house,configuration().length,configuration().width,G.moduleFor(configuration().watts))) {placedPanels=null;$('panel-advice').textContent='Đã xếp lại pin để phù hợp kích thước hoặc hướng mới. Mở Sắp xếp mô phỏng nhà để chỉnh.';}
+      if(placedPanels.length!==Number(controls.count.value) || !G.validPlacement(placedPanels,configuration().bearing-configuration().house,configuration().length,configuration().width,G.moduleFor(configuration().watts,configuration().module))) {placedPanels=null;$('panel-advice').textContent='Đã xếp lại pin để phù hợp kích thước hoặc hướng mới. Mở Sắp xếp mô phỏng nhà để chỉnh.';}
     }
     labels();render();
   });
@@ -199,7 +200,7 @@
   const previewDialog=$('placement-preview');
   const placementKey=()=>JSON.stringify([lat,lon])+simulationKey()+JSON.stringify(['inverter-ac','inverter-pv','inverter-efficiency','mppt-count','mppt-min','mppt-max','mppt-current','mppt-operating','loss-temperature','loss-wiring','loss-soiling','loss-other','placement-gap','Vmp','Imp','diodes','series','strings','string-wiring'].map(id=>$(id).value));
   function planSvg(c,positions) {
-    const polygons=G.individualPanels(positions.map(p=>({...p,x:p.x+c.x,z:p.z-c.z})),c.bearing-c.house,0,0,G.moduleFor(c.watts));
+    const polygons=G.individualPanels(positions.map(p=>({...p,x:p.x+c.x,z:p.z-c.z})),c.bearing-c.house,0,0,G.moduleFor(c.watts,c.module));
     return `<svg viewBox="${-c.width/2-.3} ${-c.length/2-.3} ${c.width+.6} ${c.length+.6}" role="img" aria-label="Bố trí trên mái"><polygon points="${G.roofOutline(c).map(([x,z])=>[-x,-z].join(',')).join(' ')}" fill="#dde8df"/>${polygons.map((p,i)=>`<polygon points="${p.map(v=>(-v[0])+','+(-v[2])).join(' ')}" fill="#235878" stroke="#99c9d2" stroke-width=".03"/><text x="${-(positions[i].x+c.x)}" y="${-(positions[i].z-c.z)}" text-anchor="middle" fill="white" font-size=".28">${i+1}</text>`).join('')}</svg>`;
   }
   function previewPlacement(c,positions,message,apply) {
@@ -302,7 +303,7 @@
     const c=configuration();
     let system;
     try {system=globalThis.readEnergySystem();}catch(error){$('panel-suggestion-status').textContent=error.message;return;}
-    const positions=G.packPanels(c.count,0,c.length,c.width,G.moduleFor(c.watts),c.outline).sort((a,b)=>a.z-b.z || a.x-b.x);
+    const positions=G.packPanels(c.count,0,c.length,c.width,G.moduleFor(c.watts,c.module),c.outline).sort((a,b)=>a.z-b.z || a.x-b.x);
     if(positions.length!==c.count){$('panel-suggestion-status').textContent=`Chỉ xếp được ${positions.length}/${c.count} tấm thành hàng. Hãy tăng kích thước mái hoặc chọn gợi ý tối ưu.`;return;}
     // Keep the existing round-robin tracker assignment, but interleave spatial
     // groups so panels sharing a tracker occupy consecutive roof rows.
@@ -560,7 +561,13 @@
   new MutationObserver(scheduleRender).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   globalThis.renderPanelPlanner=scheduleRender;
   function applyProfile(state) {
+    globalThis.selectedPVModule=state.config.module;
+    if(state.config.module && !Array.from(controls.watts.options).some(o=>Number(o.value)===state.config.watts)){
+      const option=new Option(state.config.watts+' W',state.config.watts);
+      option.dataset.catalog='1';controls.watts.add(option);
+    }
     controls.watts.value=state.config.watts || 600;
+    globalThis.restorePVSelection?.();
     outline=state.config.outline||null;
     obstacles=state.config.obstacles||[];
     for(const [name,value] of Object.entries(state.config))if(controls[name])controls[name].value=value;
@@ -590,6 +597,44 @@
     $('feedback').textContent='Có thể chỉnh tọa độ trong cài đặt hoặc dùng GPS để cập nhật vị trí.';
     $('location-retry').hidden=false;$('location-retry').textContent='Dùng vị trí hiện tại';
     refresh();return true;
+  };
+  $('survey-print').onclick=async()=>{
+    const button=$('survey-print'),status=$('survey-status');
+    button.disabled=true;
+    let report;
+    try {
+      if(!frame || !gpu?.capture)throw Error('Đang chờ hình ảnh mô phỏng 3D. Vui lòng thử lại.');
+      const c=configuration(), inverter=globalThis.readEnergySystem().inverter;
+      const forecast=globalThis.currentSurveyForecast(),module=G.moduleFor(c.watts,c.module);
+      const picture=new Image();
+      picture.src=gpu.capture();
+      report=document.createElement('article');
+      report.id="roof-survey-report";
+      const add=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;report.append(node);};
+      add('h1','Hướng Nắng · Báo cáo khảo sát mái nhà');
+      add('p','Thời điểm mô phỏng '+$('date').value+' · '+fmt(minute)+' (UTC'+(offset>=0?'+':'')+offset+')');
+      add('p',locationReady?(globalThis.exampleSolarLocation?'Vị trí mẫu TP.HCM':'Vị trí khảo sát')+' · '+lat.toFixed(5)+', '+lon.toFixed(5):'Chưa xác định vị trí khảo sát');
+      add('h2','Mái nhà và bố trí tấm pin');
+      add('p',c.width+' × '+c.length+' m · Hướng cửa '+c.house+'° · '+(c.roof?'Mái hai dốc, hướng '+((c.house+90)%360)+'° và '+((c.house+270)%360)+'°, nghiêng '+(Math.atan(3/(c.width/2+.5))*180/Math.PI).toFixed(1)+'°':'Mái bằng, độ nghiêng 0°'));
+      add('p',c.count+' tấm × '+c.watts+' W · '+(c.count*c.watts/1000).toFixed(2)+' kWp · Hướng pin '+c.bearing+'° · Nghiêng '+c.tilt+'°');
+      add('p','Kích thước tham chiếu '+module.length+' × '+module.width+' m · '+module.model);
+      picture.alt='Bố trí 3D tại thời điểm khảo sát';report.append(picture);
+      add('h2','Bóng che và sản lượng');
+      add('p','Diện tích pin bị che tại giờ mô phỏng · '+$('panel-shade').textContent);
+      add('p',forecast?'Dự báo Open-Meteo ngày '+forecast.day+' · '+forecast.kwh.toFixed(2)+' kWh AC · Tổn thất do che '+forecast.shade.toFixed(2)+' kWh DC':'Chưa có dự báo sản lượng cho cấu hình hiện tại. Có thể chạy dự báo trước khi xuất báo cáo.');
+      add('h2','Inverter và lưu trữ');
+      add('p',$('inverter-model').selectedOptions[0].textContent+' · '+inverter.acKw+' kW AC · '+inverter.mpptCount+' MPPT · '+inverter.mpptMinV+'–'+inverter.mpptMaxV+' V');
+      add('p',$('planning-enabled').checked?'Lưu trữ đề xuất · '+$('planning-capacity').value+' kWh · '+$('planning-power').value+' kW':'Chưa chọn phương án lưu trữ');
+      add('h2','Giả định và sai số');
+      add('p','Kích thước và vật cản theo bố trí nhập. Dự báo dùng mẫu bóng giữa các tấm và bầu trời khuếch tán đẳng hướng. Mismatch và bypass được xấp xỉ theo nhóm cell khi có cấu hình string. Sai số phụ thuộc hiện trạng mái, cấu trúc điện thực tế và thời tiết. Chưa có khoảng sai số hiệu chuẩn cho công trình.');
+      document.getElementById('roof-survey-report')?.remove();
+      document.body.append(report);
+      await picture.decode();
+      status.textContent='';
+      window.addEventListener('afterprint',()=>report.remove(),{once:true});
+      window.print();
+    } catch(error){report?.remove();status.textContent=error.message;}
+    finally{button.disabled=false;}
   };
   $('planner-export').onclick=()=>{
     const status=$('planner-backup-status');

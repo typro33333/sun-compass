@@ -10,13 +10,25 @@
     {min:655,max:670,length:2.382,width:1.134,model:'Jinko 66QL6-BDV (650–670 W)',source:'https://www.jinkosolar.com/uploads/JKM650-670N-66QL6-BDV-F3-EN.pdf'},
     {min:675,max:700,length:2.384,width:1.303,model:'Trina NEG21C.20 (2023)',source:'https://pages.trinasolar.com/rs/567-KJK-096/images/NEG21C.20_EN_2023_POWER_700W.pdf'}
   ];
-  function moduleFor(watts) {
+  function moduleFor(watts,selected) {
+    if(selected){
+      if(selected.watts!==watts || !Number.isFinite(watts) || watts<100 || watts>1000 ||
+        !hasDimensions(selected) || selected.length>5 || selected.width>5 ||
+        typeof selected.model!=='string' || typeof selected.brandKey!=='string' ||
+        !/^[a-z0-9-]+$/.test(selected.brandKey) || typeof selected.id!=='string' ||
+        typeof selected.source!=='string' || !/^https:\/\//.test(selected.source))return null;
+      return selected;
+    }
     if(!Number.isInteger(watts) || watts%5 || watts<550 || watts>700)return null;
     const row=moduleCatalog.find(r=>watts>=r.min && watts<=r.max);
     return row?{...row,watts}:null;
   }
   const legacyModule={width:1.18,length:1.96};
+  function hasDimensions(module) {
+    return [module?.width,module?.length].every(value=>Number.isFinite(value) && value>0);
+  }
   function packPanels(count,bearing,length,width,module,outline) {
+    if(!hasDimensions(module))return [];
     let best=[];
     for(const rotation of [0,90])for(let cols=1;cols<=count;cols++) {
       const w=rotation?module.length:module.width,d=rotation?module.width:module.length;
@@ -153,6 +165,7 @@
     return edgesOf(points).every(([a,,b,d])=>a*x+b*z+radius*Math.hypot(a,b)<=d+1e-8);
   }
   function validPlacement(positions,bearing,length,width = 8,module = legacyModule,outline) {
+    if(!hasDimensions(module))return false;
     const polygons=individualPanels(positions,bearing,0,0,module);
     if(outline){
       const boundary=roofOutline({width,length,outline});
@@ -232,11 +245,11 @@
   }
   function panelSurfaces(c,positions) {
     const height=(c.floors+1)*3.2+(c.roof?3:0);
-    return individualPanels(positions,c.bearing-c.house,c.tilt,height,moduleFor(c.watts))
+    return individualPanels(positions,c.bearing-c.house,c.tilt,height,moduleFor(c.watts,c.module))
       .map(face=>face.map(([x,y,z])=>rotate([x+c.x,y,z-c.z],c.house)));
   }
   function scene(config,positions) {
-    const c={width:8,x:0,z:0,...config}, module=moduleFor(c.watts);
+    const c={width:8,x:0,z:0,...config}, module=moduleFor(c.watts,c.module);
     if(['width','length','count','bearing','tilt','floors','x','z','house','left','right','roof','leftRoof','rightRoof'].some(k=>!Number.isFinite(c[k])) || c.width<=0 || c.length<=0 || c.tilt<0 || c.tilt>90 || !Number.isInteger(c.count) || c.count<1 || c.count>30 || positions?.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.z)||!Number.isInteger(p.rotation??0)||(p.rotation??0)<0||(p.rotation??0)>360))throw Error('Geometry không hợp lệ.');
     if(!module || !positions?.length || positions.length!==c.count || !validPlacement(positions.map(p=>({...p,x:p.x+c.x,z:p.z-c.z})),c.bearing-c.house,c.length,c.width,module,c.outline))throw Error('Bố trí pin không hợp lệ.');
     const rotateHouse=p=>rotate(p,c.house);

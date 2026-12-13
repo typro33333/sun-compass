@@ -44,6 +44,17 @@ func TestBypassAndSeriesMismatch(t *testing.T) {
 	if math.Abs(accepted[0]+accepted[1]-.5) > 1e-9 {
 		t.Fatal("one bypassed strip", accepted)
 	}
+	// The daily forecast samples at twice the heatmap resolution.
+	for i, panel := range exposure.Panels {
+		fine := make([]bool, 12*12)
+		for j := range fine {
+			fine[j] = panel.Cells[(j/12/2)*6+j%12/2]
+		}
+		exposure.Panels[i].Cells = fine
+	}
+	if fine := stringPower(&in, exposure, power, .3, .3, &row); fine != accepted {
+		t.Fatal("substring power changed for identical shade at higher resolution", fine, accepted)
+	}
 	in.System.String.Diodes = 0
 	accepted = stringPower(&in, exposure, power, .3, .3, &row)
 	if math.Abs(accepted[0]+accepted[1]-.4) > 1e-9 {

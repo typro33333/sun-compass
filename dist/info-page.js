@@ -51,6 +51,9 @@
       if(revision!==selection)return;
       const specs=[row.model,row.power_w+' W',row.length_mm&&row.width_mm&&[row.length_mm,row.width_mm,row.thickness_mm].filter(Boolean).join(' × ')+' mm',row.weight_kg&&row.weight_kg+' kg',row.cell_type,row.technology,row.efficiency_percent&&row.efficiency_percent+'%'];
       for(const [label,key,unit] of [['Voc','voc_v','V'],['Vmp','vmp_v','V'],['Isc','isc_a','A'],['Imp','imp_a','A']])if(row[key])specs.push(label+' '+row[key]+' '+unit);
+      specs.push(row.dimension_verified_at?'Kích thước đã đối chiếu datasheet ngày '+row.dimension_verified_at:row.length_mm && row.width_mm?'Kích thước theo danh mục':'Thiếu kích thước để bố trí trên mái');
+      if(row.verified_at)specs.push('Ngày đối chiếu bản ghi '+row.verified_at);
+      get('brand-source').textContent=row.datasheet_url?'Datasheet của hãng':'Nguồn dữ liệu kỹ thuật';
       get('brand-detail').textContent=specs.filter(Boolean).join(' · ');
       get('brand-source').href=row.datasheet_url||row.source_url;get('brand-source').hidden=false;
       get('brand-detail').scrollIntoView({block:'nearest'});
@@ -68,7 +71,7 @@
       const [slug,,model,power,length,width]=entry,tr=document.createElement('tr');
       const button=document.createElement('button');button.type='button';button.textContent=model;
       button.onclick=()=>showDetails(entry);tr.insertCell().append(button);
-      for(const value of [names.get(slug),power+' W',length&&width?length+' × '+width+' mm':'—'])tr.insertCell().textContent=value;
+      for(const value of [names.get(slug),power+' W',length&&width?length+' × '+width+' mm':'Thiếu kích thước'])tr.insertCell().textContent=value;
       return tr;
     });
     result.replaceChildren(...rows);

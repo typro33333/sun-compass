@@ -2,7 +2,7 @@
 (function(root) {
   const G=()=>root.PanelGeometry,E=()=>root.Energy;
   function valid(positions,c,spacing=.02) {
-    const module=G().moduleFor(c.watts);
+    const module=G().moduleFor(c.watts,c.module);
     // Inflate each footprint by half the gap on every side: conservative edge clearance too.
     return G().validPlacement(positions,c.bearing-c.house,c.length,c.width,{...module,width:module.width+spacing,length:module.length+spacing},c.outline);
   }
@@ -24,7 +24,7 @@
     const [manual]=await evaluate([manualPositions]);
     const spots=candidates(c,{spacing,step});
     const seen=new Set(spots.map(p=>JSON.stringify([p.x,p.z,p.rotation||0])));
-    for(const p of [...manualPositions,...G().packPanels(c.count,c.bearing-c.house,c.length,c.width,G().moduleFor(c.watts),c.outline)]) {
+    for(const p of [...manualPositions,...G().packPanels(c.count,c.bearing-c.house,c.length,c.width,G().moduleFor(c.watts,c.module),c.outline)]) {
       const key=JSON.stringify([p.x,p.z,p.rotation||0]);if(!seen.has(key)&&valid([p],c,spacing)){spots.push({...p});seen.add(key);}
     }
     const ranking=[];

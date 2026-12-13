@@ -78,7 +78,7 @@ export async function createSolarView(canvas, manual, orbit=true) {
   const tooltip=document.createElement('output');
   tooltip.className='three-tooltip';
   tooltip.hidden=true;
-  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:!globalThis.lowRenderQuality,alpha:true});
   // Let responsive CSS size the element; R3F only needs to resize its drawing buffer.
   const resizeBuffer=renderer.setSize.bind(renderer);
   renderer.setSize=(width,height)=>resizeBuffer(width,height,false);
@@ -122,7 +122,7 @@ export async function createSolarView(canvas, manual, orbit=true) {
     if(hit){const label=hit.object.userData.label || hit.object.userData.labels[hit.faceIndex];tooltip.textContent=globalThis.solText?.(label)||label;}
   });
   let lastFrame;
-  return (frame,{width,height,dpr,scale,yaw,pitch,panX=0,panY=0,focusHeight}=frame)=>{
+  const draw=(frame,{width,height,dpr,scale,yaw,pitch,panX=0,panY=0,focusHeight}=frame)=>{
     const {faces,paths,labels,sun,sky}=frame;
     const state=store.getState();
     if(state.size.width!==width||state.size.height!==height)state.setSize(width,height);
@@ -151,4 +151,9 @@ export async function createSolarView(canvas, manual, orbit=true) {
     projectLabels();
     root.render(h(SolarScene,{faces,paths,sun,sky,observer:frame.observer}));
   };
+  draw.capture=()=>{
+    renderer.render(store.getState().scene,camera);
+    return canvas.toDataURL('image/png');
+  };
+  return draw;
 }

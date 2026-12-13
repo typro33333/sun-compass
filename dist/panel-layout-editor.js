@@ -27,7 +27,7 @@
       actions.style.top=(above>=0?above:Math.min(box.bottom-board.top+5,board.height-actions.offsetHeight))+'px';
     }
     if(typeof ResizeObserver==='function')new ResizeObserver(positionActions).observe(svg);
-    const module=()=>PanelGeometry.moduleFor(c.watts);
+    const module=()=>PanelGeometry.moduleFor(c.watts,c.module);
     const bearing=()=>c.bearing-c.house;
     function message(text){find('layout-status').textContent=text;}
     let appliedLayout;
