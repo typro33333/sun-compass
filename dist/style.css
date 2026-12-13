@@ -991,3 +991,11 @@ body.calculator-page .timeline-card .simulation-grid .daily-timeline .play-actio
 .household-examples { display: grid; gap: 8px; }
 .household-examples a { flex-direction: column; align-items: flex-start; justify-content: center; padding: 10px 14px; border: 1px solid var(--ui-border); border-radius: 10px; background: var(--ui-surface); text-decoration: none; }
 .household-examples a:hover strong { text-decoration: underline; }
+
+.home-news { margin-block: clamp(28px,5vw,64px); }
+#energy-news-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: 22px; }
+.home-news article { border-top: 2px solid var(--ui-accent); padding-top: 14px; }
+.home-news small { color: var(--ui-muted); }
+.home-news h3 { margin: 10px 0; font-size: 1.1rem; }
+.home-news a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.home-news p { margin: 0; line-height: 1.6; }

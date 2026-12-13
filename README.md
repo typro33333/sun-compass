@@ -351,3 +351,10 @@ docker compose -f deployments/compose.yaml exec redis redis-cli XREVRANGE 'sol:{
 ```
 
 Trường `event` của mỗi bản ghi chứa JSON. Dùng `latitude` và `longitude` của `gps_ready` để vẽ điểm. Dùng `device_id` và `timestamp` để xem sự kiện `compass_ready` của cùng trình duyệt theo thời gian. Sự kiện la bàn có thể xuất hiện khi chưa có điểm GPS. Stream giữ khoảng 10.000 sự kiện gần nhất.
+
+### Đọc báo năng lượng
+Máy chủ lấy RSS/Atom lúc 07:00 hằng ngày theo giờ Việt Nam. Nếu máy chủ khởi động sau 07:00 và hôm đó chưa bắt đầu lấy tin, máy chủ chạy bù. Khóa theo ngày trong Redis ngăn các replica chạy trùng. Ba feed Công Thương chỉ bật khi đặt NEWS_CONGTHUONG_RSS=1 sau khi xác nhận quyền sử dụng. Nguồn, truy vấn và từ khóa nằm trong `lib/news.mjs`. Tin mới chỉ vào hàng chờ. Trang chủ hiển thị tối đa sáu liên kết theo ngày bài gốc, có ba bài được biên tập sẵn trong HTML. URL ảnh chỉ lưu trong hàng chờ khi feed cung cấp.
+
+Quản trị dùng CLI với cùng REDIS_URL của app (bản nguồn: `bun scripts/news-review.mjs`; trong container app: `bun news-review.js`). Dùng `list` để xem ID, nguồn, ngày và mô tả. Kiểm tra bài gốc và điều khoản nguồn. Viết tiêu đề và lời giới thiệu ngắn trong file JSON gồm title, summary, source_name, source_url. Với Google News, điền URL bài của nhà xuất bản. Với Báo Công Thương, kiểm tra quyền dùng feed cho mục đích thương mại trước khi tái sử dụng nội dung, và ghi nguồn “Theo congthuong.vn”.
+
+Chạy `approve ID edit.json` rồi `publish ID`. Dùng `reject ID` để loại hoặc gỡ bài RSS đã đăng. Bài biên tập sẵn được quản lý trong dist/index.html. Ảnh báo chí và nội dung toàn văn không được đưa vào giao diện.

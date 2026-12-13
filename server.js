@@ -1,3 +1,4 @@
+import {startNews,publishedNews} from './lib/news.mjs';
 import { createStaticResponse } from './lib/static-response.mjs';
 import { logger } from './lib/logger.mjs';
 import { createHttpHandler } from './lib/http-handler.mjs';
@@ -43,6 +44,7 @@ const assets = new Map(process.env.SOL_BUILD_ASSETS ? JSON.parse(process.env.SOL
   ['/i18n.js', 'i18n.js'],
   ['/forecast-client.js', 'forecast-client.js'],
   ['/configuration-levels.js', 'configuration-levels.js'],
+  ['/home-news.js','home-news.js'],
   ['/home-sun.js', 'home-sun.js'],
   ['/startup.js', 'startup.js'],
   ['/scene.js', 'scene.js'],
@@ -56,7 +58,8 @@ const assets = new Map(process.env.SOL_BUILD_ASSETS ? JSON.parse(process.env.SOL
 ]);
 const binary=new URL(process.env.SOL_BUILD_ASSETS?'./solar-calc':'./build/solar-calc',import.meta.url).pathname;
 const calculator=startCalculator({binary,redis,externalSocket:process.env.SOL_CALC_SOCKET});
-const handle = createHttpHandler({ calculator, assets, forecast, visitors, logger,
+const stopNews=startNews(redis);
+const handle = createHttpHandler({ news:()=>publishedNews(redis), calculator, assets, forecast, visitors, logger,
   fileResponse: createStaticResponse(new URL('./dist/', import.meta.url)),
 });
 try {
@@ -68,7 +71,7 @@ try {
     stopping = true;
     logger.info('server_stopping', { signal });
     await server.stop(true);
-    calculator.close();
+    stopNews();calculator.close();
     redis.close();
     process.exit(0);
   });

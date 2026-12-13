@@ -51,7 +51,7 @@ const routes = [['/roof-preview.webp','roof-preview.webp'], ['/','index.html'], 
 const extraPages = ['privacy.html','system-sizing.html','panel-dimensions.html'];
 const pageHtml = new Map(await Promise.all(['index.html',...extraPages].map(async name => [name, await readFile(new URL('dist/'+name, root),'utf8')])));
 pageHtml.set('compass.html',productionHtml.replace('src="app.js"','src="compass.js"'));
-const extraScripts = ['solar.js','home-sun.js','system-sizing.js','panel-geometry.js','info-page.js','i18n.js'];
+const extraScripts = ['solar.js','home-news.js','home-sun.js','system-sizing.js','panel-geometry.js','info-page.js','i18n.js'];
 for (const name of extraScripts) {
   if (name === 'panel-geometry.js') await buildClassicBundle(name, [name]);
   else await build({entrypoints:[new URL('dist/'+name,root).pathname],target:'browser',format:'iife',outdir:new URL('dist/',output).pathname,naming:name});
@@ -89,3 +89,5 @@ await build({
   define: { 'process.env.SOL_BUILD_ASSETS': JSON.stringify(JSON.stringify(routes)) },
 });
 console.log(JSON.stringify({ level: 'info', event: 'build_completed', server: 'build/server.js', browser_bundle: 'build/dist/' + browserAsset, source_maps: false }));
+
+await build({entrypoints:[new URL('scripts/news-review.mjs',root).pathname],outdir:output.pathname,target:'bun',format:'esm',naming:'news-review.js'});

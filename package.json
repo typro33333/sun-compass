@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@react-three/fiber": "9",
+    "fast-xml-parser": "^5.12.1",
     "react": "19",
     "react-dom": "19",
     "three": "0.187.0"
