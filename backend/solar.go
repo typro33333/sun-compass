@@ -73,6 +73,7 @@ func ephemeris(start time.Time, lat, lon float64) solarDay {
 }
 func solar(w http.ResponseWriter, r *http.Request) {
 	var q struct {
+		EventsOnly       bool
 		Day              string
 		Lat, Lon, Offset *float64
 	}
@@ -86,5 +87,12 @@ func solar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(ephemeris(day.Add(-time.Duration(*q.Offset*float64(time.Hour))), *q.Lat, *q.Lon))
+	result := ephemeris(day.Add(-time.Duration(*q.Offset*float64(time.Hour))), *q.Lat, *q.Lon)
+	if q.EventsOnly {
+		json.NewEncoder(w).Encode(struct {
+			Events sunEvents `json:"events"`
+		}{result.Events})
+		return
+	}
+	json.NewEncoder(w).Encode(result)
 }

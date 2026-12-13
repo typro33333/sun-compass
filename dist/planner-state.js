@@ -1,4 +1,5 @@
 (function(root) {
+  const maxZoom=32;
   const key='sol-planner-v1';
   const limits={width:[3,30],length:[8,30],count:[1,30,true],roof:[0,1,true],bearing:[0,360],tilt:[0,90],floors:[0,3,true],x:[-15,15],z:[-15,15],house:[0,360],left:[0,5,true],right:[0,5,true],leftRoof:[0,1,true],rightRoof:[0,1,true]};
   const inRange=(value,min,max,integer=false)=>typeof value==='number' && Number.isFinite(value) && value>=min && value<=max && (!integer || Number.isInteger(value));
@@ -24,7 +25,8 @@
     if(!root.PanelGeometry.validPlacement(positions,config.bearing-config.house,config.length,config.width,root.PanelGeometry.moduleFor(config.watts)||undefined,config.outline))return null;
     const state={version:1,config,positions};
     const view=value.view;
-    if(view && inRange(view.yaw,-1e6,1e6) && inRange(view.pitch,.05,Math.PI/2) && inRange(view.zoom,.5,4))state.view={yaw:view.yaw,pitch:view.pitch,zoom:view.zoom};
+    if(view && inRange(view.yaw,-1e6,1e6) && inRange(view.pitch,.05,Math.PI/2) && inRange(view.zoom,.5,maxZoom))state.view={yaw:view.yaw,pitch:view.pitch,zoom:view.zoom};
+    if(state.view && Number.isFinite(view.panX) && Number.isFinite(view.panY))Object.assign(state.view,{panX:view.panX,panY:view.panY});
     const location=value.location;
     if(location && inRange(location.lat,-90,90) && inRange(location.lon,-180,180) && inRange(location.offset,-12,14) && Number.isInteger(location.offset*4))state.location={lat:location.lat,lon:location.lon,offset:location.offset};
     const energy=value.energy;
@@ -58,6 +60,6 @@
     if(!data || data.format!==backupFormat || data.version!==1)throw Error('File không đúng định dạng profile Sol hoặc phiên bản chưa hỗ trợ.');
     return backupState(data.profile);
   }
-  root.PlannerState={key,validate,load,save,exportBackup,importBackup,maxBackupBytes};
+  root.PlannerState={key,maxZoom,validate,load,save,exportBackup,importBackup,maxBackupBytes};
   if (typeof module !== 'undefined') module.exports = root.PlannerState;
 })(typeof window !== 'undefined' ? window : globalThis);

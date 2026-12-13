@@ -7,7 +7,10 @@
     const request=++revision,now=new Date(),offset=example?7:-now.getTimezoneOffset()/60;
     const day=new Date(now.getTime()+offset*3600000).toISOString().slice(0,10);
     try{
-      const {events}=await Solar.load(day,location.lat,location.lon,offset);
+      const response=await fetch('/api/calc/solar',{method:'POST',signal:AbortSignal.timeout(12000),
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({day,...location,offset,eventsOnly:true})});
+      if(!response.ok)throw Error('Solar service unavailable');
+      const {events}=await response.json();
       if(request!==revision)return;
       for(const [id,time] of [['rise-time',events.rise],['set-time',events.set]]){
         const minutes=Math.round(time);
@@ -19,7 +22,7 @@
   function locate(){
     if(!navigator.geolocation){message('Trình duyệt không hỗ trợ GPS.');return;}
     navigator.geolocation.getCurrentPosition(({coords})=>{globalThis.recordSolarActivity?.("gps_ready",coords);example=false;location={lat:coords.latitude,lon:coords.longitude};update();},
-      ()=>{if(example)update();else message('Đang dùng vị trí đã lưu.');},{maximumAge:600000,timeout:12000});
+      ()=>{if(!example)message('Đang dùng vị trí đã lưu.');},{maximumAge:600000,timeout:12000});
   }
   get('sun-location').onclick=locate;
   try{const p=JSON.parse(localStorage.getItem('sol-planner-v1'))?.location;
@@ -27,7 +30,10 @@
   }catch{}
   if(location)update();else {
     example=true;location={lat:10.8231,lon:106.6297};
-    update();locate();
+    update();
+    navigator.permissions?.query({name:'geolocation'}).then(permission=>{
+      if(permission.state==='granted')locate();
+    }).catch(()=>{});
   }
   document.addEventListener('visibilitychange',()=>{if(!document.hidden && location && loadedDay!==new Date().toDateString())update();});
 })();

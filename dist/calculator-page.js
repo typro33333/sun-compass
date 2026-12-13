@@ -14,10 +14,8 @@ globalThis.isSolarCalculator = /^\/solar-calculator\/?$/.test(location.pathname 
   document.getElementById('planner-location').append(weather);
   document.getElementById('date-controls').hidden = true;
   document.title = 'Hướng Nắng — Tính toán & bố trí pin mặt trời';
-  document.querySelector('.intro h1').textContent = 'Đặt pin. Đón trọn nắng.';
+  document.querySelector('.intro h1').textContent = 'Đặt tấm pin của bạn. Đón trọn nắng.';
   document.querySelector('.intro p').textContent = 'Bố trí trên mái, khám phá ánh sáng và dự đoán điện năng trong một không gian riêng.';
-  const link = document.getElementById('energy-open');
-  link.href = '/sun-compass'; link.textContent = '← Về la bàn';
   document.querySelector('.compass-card').hidden = true;
   document.querySelector('.compass-help').hidden = true;
   document.querySelector('.sun-times').hidden = true;

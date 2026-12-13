@@ -60,7 +60,10 @@ for (const name of extraPages) {
   const route='/'+name.replace('.html','');
   routes.push([route,name],[route+'/',name]);
 }
-const publicFiles = ['planner.html','compass.html','index.html',...extraPages];
+const moduleFiles=Array.from(new Bun.Glob('modules/*.json').scanSync({cwd:new URL('dist/',root).pathname}));
+await cp(new URL('dist/modules/',root),new URL('dist/modules/',output),{recursive:true});
+for(const name of moduleFiles)routes.push(['/'+name,name]);
+const publicFiles = [...moduleFiles,'planner.html','compass.html','index.html',...extraPages];
 for (const name of ['theme.js','app.js','compass.js','roof-gpu.js','style.css','favicon.svg',...extraScripts]) {
   const bytes = await readFile(new URL('dist/' + name, output));
   const hash = createHash('sha256').update(bytes).digest('hex').slice(0,12);

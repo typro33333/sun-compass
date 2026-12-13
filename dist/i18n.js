@@ -1,4 +1,45 @@
 const solTranslations = [
+["Nắng yếu → mạnh","Weak → strong sunlight"],
+["Chưa có heatmap","No heatmap data"],
+["Sắp xếp theo", "Sort by"],
+["Mặc định", "Default"],
+["Diện tích lớn nhất trước", "Largest area first"],
+["Diện tích nhỏ nhất trước", "Smallest area first"],
+["Công suất cao nhất trước", "Highest power first"],
+["Công suất thấp nhất trước", "Lowest power first"],
+
+["Tìm hãng, model hoặc công suất","Search brand, model or wattage"],
+["Thông số theo hãng", "Specifications by brand"],
+["Hãng sản xuất", "Manufacturer"],
+["Chọn hãng", "Choose a brand"],
+["Nguồn dữ liệu", "Data source"],
+["Tải JSON của hãng", "Download brand JSON"],
+["Chưa tải được danh mục.", "Could not load the catalog."],
+
+["Phân trang tin tức","News pagination"],
+["← Trang trước","← Previous"],
+["Trang sau →","Next →"],
+["Chưa có bài mới cho chủ đề này trong 7 ngày qua.", "No new articles on this topic in the past seven days."],
+["Hướng Nắng – Ánh sáng cho tương lai bền vững.", "Hướng Nắng – Light for a sustainable future."],
+["Hướng Nắng là nền tảng công nghệ và tri thức về năng lượng mặt trời, giúp mọi người khám phá, hiểu và khai thác hiệu quả nguồn năng lượng tự nhiên.", "Hướng Nắng is a solar technology and knowledge platform that helps people explore, understand and make effective use of natural energy."],
+["Khám phá mặt trời, hướng nắng và năng lượng.", "Explore the sun, sunlight direction and energy."],
+["Hiểu công nghệ Solar, BESS và năng lượng tái tạo.", "Understand solar technology, BESS and renewables."],
+["Tối ưu thiết kế, hiệu suất và khai thác điện mặt trời.", "Optimize solar design, performance and generation."],
+["HƯỚNG NẮNG · Solar Lab", "Solar Lab"],
+["Khám phá", "Explore"],
+["Tin tức", "News"],
+["Kiến thức", "Knowledge"],
+["Hành trình mặt trời", "Sun path"],
+["Tính toán sản lượng điện", "Calculate electricity generation"],
+["Khảo sát tiềm năng mái nhà", "Explore rooftop potential"],
+["Mô phỏng tấm pin 3D", "3D solar panel simulation"],
+["Chủ đề tin tức", "News topic"],
+["Tất cả", "All"],
+["Chính sách năng lượng", "Energy policy"],
+["Điện mặt trời", "Solar power"],
+["Pin lưu trữ BESS", "Battery energy storage"],
+["Công nghệ năng lượng", "Energy technology"],
+["Tra công suất và kích thước các mẫu pin để chọn thiết bị phù hợp với diện tích mái.", "Compare panel ratings and dimensions to find modules that fit your roof."],
 ["Quảng cáo và cookie của bên thứ ba", "Advertising and third-party cookies"],
 ["Hướng Nắng đang chuẩn bị tích hợp Google AdSense. Phiên bản hiện tại chưa tải mã quảng cáo.", "Hướng Nắng is preparing to integrate Google AdSense. This version does not load advertising code."],
 ["Khi quảng cáo được bật, trình duyệt có thể gửi địa chỉ IP và địa chỉ trang đang xem đến Google. Google và đối tác quảng cáo có thể đọc hoặc đặt cookie để phân phối quảng cáo, đo hiệu quả và phòng chống gian lận. Tùy theo lựa chọn của bạn, họ có thể cá nhân hóa quảng cáo dựa trên các lần truy cập Hướng Nắng và những trang khác.", "When ads are enabled, your browser may send Google your IP address and the address of the page you are viewing. Google and its advertising partners may read or set cookies to serve ads, measure performance and prevent fraud. Depending on your choices, they may personalize ads based on visits to Hướng Nắng and other sites."],
@@ -889,7 +930,7 @@ solTranslations.push(
 solTranslations.push(['Mặc định UTC+7. Có thể chỉnh múi giờ trong menu.', 'Default UTC+7. Adjust the UTC offset in the menu.']);
 solTranslations.push(
  ['← Về la bàn', '← Back to compass'],
- ['Đặt pin. Đón trọn nắng.', 'Place panels. Follow the sunlight.'],
+ ['Đặt tấm pin của bạn. Đón trọn nắng.', 'Place your solar panels. Make the most of the sun.'],
  ['Bố trí trên mái, khám phá ánh sáng và dự đoán điện năng trong một không gian riêng.', 'Plan your roof, explore sunlight and estimate energy in one dedicated space.'],
  ['THIẾT KẾ HỆ PIN • 3D', '3D SOLAR PLANNER'],
  ['Mái nhà của bạn, theo hướng nắng.', 'Your roof, oriented to the sun.'],
@@ -1262,14 +1303,19 @@ solTranslations.push(['Bố trí tự động tìm được chỗ cho', 'Automat
   const pageTitle = document.title;
   let language = 'vi';
   try { if (localStorage.getItem('sol-language') === 'en') language = 'en'; } catch {}
-  const dictionary = new Map(solTranslations.map(([vi,en]) => [vi.trim(),en.trim()]));
+  let dictionary, pattern;
   const escape = text => Array.from(text, char => '.*+?^${}()|[]'.includes(char) || char.charCodeAt(0) === 92 ? String.fromCharCode(92) + char : char).join('');
-  const pattern = new RegExp([...dictionary.keys()].sort((a,b) => b.length-a.length).map(escape).join('|'), 'g');
+  function prepareDictionary() {
+    dictionary = new Map(solTranslations.map(([vi,en]) => [vi.trim(),en.trim()]));
+    pattern = new RegExp([...dictionary.keys()].sort((a,b) => b.length-a.length).map(escape).join('|'), 'g');
+  }
   const wordCharacter = /[\p{L}\p{N}_]/u;
   const compassWords = { B: 'N', ĐB: 'NE', Đ: 'E', ĐN: 'SE', N: 'S', TN: 'SW', T: 'W', TB: 'NW', MỌC: 'RISE', LẶN: 'SET', Bắc: 'North', Đông: 'East', Nam: 'South', Tây: 'West', Mọc: 'Rise', Lặn: 'Set', Bạn: 'You' };
   function translate(text) {
     if (language !== 'en') return text;
     if (compassWords[text]) return compassWords[text];
+    if (!dictionary) prepareDictionary();
+    if (dictionary.has(text)) return dictionary.get(text);
     return text.replace(pattern, (match, index, source) => {
       // Do not translate a short Vietnamese word embedded in an English word.
       if ((wordCharacter.test(match[0]) && index > 0 && wordCharacter.test(source[index-1])) ||
@@ -1321,11 +1367,11 @@ solTranslations.push(['Bố trí tự động tìm được chỗ cho', 'Automat
     if (language !== 'en') return;
     observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['aria-label','aria-valuetext','title','placeholder','alt'] });
   }
-  function apply() {
+  function apply(restore = false) {
     observer.disconnect();
     document.documentElement.lang = language;
     document.title = globalThis.isSolarCalculator ? (language === 'en' ? 'Hướng Nắng — Solar planner' : 'Hướng Nắng — Tính toán & bố trí pin mặt trời') : translate(pageTitle);
-    walk(document.body);
+    if (language === 'en' || restore) walk(document.body);
     document.getElementById('language-select').value = language;
     observe();
     globalThis.renderSolarScene?.();
@@ -1334,7 +1380,7 @@ solTranslations.push(['Bố trí tự động tìm được chỗ cho', 'Automat
   document.getElementById('language-select').addEventListener('change', event => {
     language = event.target.value === 'en' ? 'en' : 'vi';
     try { localStorage.setItem('sol-language', language); } catch {}
-    apply();
+    apply(true);
   });
   apply();
 })();

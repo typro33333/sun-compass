@@ -15,16 +15,15 @@ for(const name of ['index.html','system-sizing.html','panel-dimensions.html']) {
   }
 }
 
-// The catalog must be readable without executing scripts, and match the simulation data.
+// Check the shipped search index against the data files actually served to browsers.
 const catalogPage=fs.readFileSync(path.join(root,'dist/panel-dimensions.html'),'utf8');
-const catalogBody=catalogPage.match(/<tbody id="module-catalog-body">([\s\S]*?)<\/tbody>/)[1];
-const catalog = require('../dist/panel-geometry.js').moduleCatalog;
-assert.equal((catalogBody.match(/<tr /g)||[]).length,catalog.length);
-for (const row of catalog) {
-  assert(catalogBody.includes(row.model));
-  assert(catalogBody.includes(row.source));
-  assert(catalogBody.includes(`${Math.round(row.length*1000)} × ${Math.round(row.width*1000)} mm`));
-}
+const index=JSON.parse(catalogPage.match(/<script type="application\/json" id="module-index">([\s\S]*?)<\/script>/)[1]);
+const modules=path.join(root,'dist/modules');
+const expected=fs.readdirSync(modules).filter(file=>file.endsWith('.json')).sort().flatMap(file=>
+  JSON.parse(fs.readFileSync(path.join(modules,file),'utf8')).map(row=>[file.slice(0,-5),row.id,row.model,row.power_w,row.length_mm,row.width_mm]));
+assert.deepEqual(index,expected);
+assert.equal((catalogPage.match(/<tbody id="catalog-results">([\s\S]*?)<\/tbody>/)[1].match(/<tr>/g)||[]).length,20);
+assert(!catalogPage.includes('Bảng kích thước tham chiếu 550–700 W'));
 
 for (const base of ['app','theme','style','favicon']) assert(find(base));
 assert.deepEqual([...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]), [find('theme'), find('app')]);
@@ -168,7 +167,7 @@ if (pathname === '/solar-calculator') {
   assert.notEqual(context.getEnergyScene(),initialScene,'Geometry changes invalidate scene cache');
   node('panel-slope').value=oldTilt;node('panel-slope').input();
   assert.equal(node('.compass-card').hidden,true);
-  assert.equal(node('energy-open').href,'/sun-compass');
+  assert.match(html, /id="header-actions"[^>]*><a class="nav-link" href="\/sun-compass">La bàn mặt trời<\/a>/);
   for(let i=0;i<5;i++)node('floor-add').onclick();
   assert.equal(Number(node('panel-floors').value),3);
   assert.equal(node('floor-add').disabled,true);
@@ -219,7 +218,7 @@ if (pathname === '/solar-calculator') {
   node('energy-tilt').value='35';node('energy-tilt').input();
   assert.equal(Number(node('panel-slope').value),35);
   for(let i=0;i<20;i++)node('panel-zoom-in').onclick();
-  assert.equal(node('panel-zoom-label').textContent,'400%');
+  assert.equal(node('panel-zoom-label').textContent,'3200%');
   assert.equal(node('panel-zoom-in').disabled,true);
   for(let i=0;i<30;i++)node('panel-zoom-out').onclick();
   assert.equal(node('panel-zoom-label').textContent,'50%');

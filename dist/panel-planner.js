@@ -38,12 +38,15 @@
     return JSON.stringify([globalThis.plannerLocationRevision,configuration(),getPositions(Number(controls.count.value)),$('date').value,lat,lon,offset]);
   }
   let gpu,faceCache,frame,panX=0,panY=0;
+  function viewScale(){
+    return zoom*Math.min(canvas.clientWidth/86,canvas.clientHeight*.30/(34*Math.sin(pitch)+2),canvas.clientHeight*.55/32);
+  }
   function drawCamera(){
     if(!gpu || !frame)return;
     const width=canvas.clientWidth,height=canvas.clientHeight;
     if(!width || !height)return;
-    const scale=zoom*Math.min(width/86,height*.30/(34*Math.sin(pitch)+2),height*.55/32);
-    gpu(frame,{width,height,scale,yaw,pitch,panX,panY,dpr:Math.min(window.devicePixelRatio||1,globalThis.lowRenderQuality?1:2)});
+    const scale=viewScale();
+    gpu(frame,{width,height,scale,yaw,pitch,panX,panY,focusHeight:(Number(controls.floors.value)+1)*3.2,dpr:Math.min(window.devicePixelRatio||1,globalThis.lowRenderQuality?1:2)});
   }
   let cameraPending=false,cameraSaveTimer;
   function scheduleCamera(){
@@ -514,10 +517,12 @@
   const pointers=new Map();
 
   function setZoom(value) {
-    zoom=Math.max(.5,Math.min(4,value));
+    const next=Math.max(.5,Math.min(PlannerState.maxZoom,value));
+    if(next!==zoom){panX=0;panY=0;}
+    zoom=next;
     $('panel-zoom-label').textContent=`${Math.round(zoom*100)}%`;
     $('panel-zoom-out').disabled=zoom<=.5;
-    $('panel-zoom-in').disabled=zoom>=4;
+    $('panel-zoom-in').disabled=zoom>=PlannerState.maxZoom;
     scheduleCamera();
   }
   const distance=()=>{const [a,b]=[...pointers.values()];return Math.hypot(a.x-b.x,a.y-b.y);};
@@ -531,7 +536,7 @@
     const old=pointers.get(e.pointerId);if(!old)return;
     const before=pointers.size===2?distance():0;
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(pointers.size===2){panX+=(e.clientX-old.x)/2;panY+=(e.clientY-old.y)/2;if(before>0)setZoom(zoom*distance()/before);return;}
+    if(pointers.size===2){if(before>0)setZoom(zoom*distance()/before);return;}
     if(e.buttons===2 || e.shiftKey){panX+=e.clientX-old.x;panY+=e.clientY-old.y;scheduleCamera();return;}
     yaw+=(e.clientX-old.x)*.008;pitch=Math.max(.05,Math.min(Math.PI/2,pitch+(e.clientY-old.y)*.006));scheduleCamera();
   });
@@ -548,7 +553,7 @@
     $('panel-orbit-toggle').textContent=showSunPath?'Ẩn đường mặt trời':'Hiện đường mặt trời';
     scheduleRender();
   };
-  $('panel-view-front').onclick=()=>{manual();yaw=Math.PI+Number(controls.house.value)*R;pitch=.15;render();};
+  $('panel-view-front').onclick=()=>{manual();panX=0;panY=0;yaw=Math.PI+Number(controls.house.value)*R;pitch=.15;render();};
   manual();
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else scheduleRender();});
   new ResizeObserver(scheduleRender).observe(canvas);
@@ -568,6 +573,7 @@
       if(state.energy.system)globalThis.applyEnergySystem(state.energy.system);
       $('energy-reserve').checked=state.energy.system ? state.energy.reserve : false;
     }
+    panX=0;panY=0;
     if(state.view)({yaw,pitch,zoom}=state.view);
   }
   if(savedState)applyProfile(savedState);

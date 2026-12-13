@@ -122,18 +122,20 @@ export async function createSolarView(canvas, manual, orbit=true) {
     if(hit){const label=hit.object.userData.label || hit.object.userData.labels[hit.faceIndex];tooltip.textContent=globalThis.solText?.(label)||label;}
   });
   let lastFrame;
-  return (frame,{width,height,dpr,scale,yaw,pitch,panX=0,panY=0}=frame)=>{
+  return (frame,{width,height,dpr,scale,yaw,pitch,panX=0,panY=0,focusHeight}=frame)=>{
     const {faces,paths,labels,sun,sky}=frame;
     const state=store.getState();
     if(state.size.width!==width||state.size.height!==height)state.setSize(width,height);
     if(state.viewport.dpr!==dpr)state.setDpr(dpr);
     camera.left=(-width/2-panX)/scale;camera.right=(width/2-panX)/scale;
-    camera.top=(.65*height+panY)/scale;camera.bottom=(-.35*height+panY)/scale;
-    const angle=yaw+','+pitch;
+    const top=focusHeight === undefined ? 0.65 : 0.5;
+    camera.top=(top*height+panY)/scale;camera.bottom=((top-1)*height+panY)/scale;
+    const angle=[yaw,pitch,focusHeight].join(',');
     if(previous!==angle){
       camera.position.set(-Math.sin(yaw)*Math.cos(pitch)*150,Math.sin(pitch)*150,Math.cos(yaw)*Math.cos(pitch)*150);
-      if(controls)camera.position.add(controls.target);
-      camera.lookAt(controls?.target || new THREE.Vector3());
+      const target=controls?.target || new THREE.Vector3(0,focusHeight??0,0);
+      camera.position.add(target);
+      camera.lookAt(target);
       previous=angle;
     }
     camera.updateProjectionMatrix();controls?.update();

@@ -1,17 +1,23 @@
 // Administrative command: runs inside the deployment, with its existing Redis access.
 import { RedisClient } from 'bun';
-import { prefix,articleUrl } from '../lib/news.mjs';
+import { prefix,articleUrl,recentNews,weekMs } from '../lib/news.mjs';
 const redis=new RedisClient(process.env.REDIS_URL||'redis://127.0.0.1:6379');
 const [action='list',id,file]=process.argv.slice(2);
 try{
   if(action==='list'){
-    for(const key of await redis.send('ZREVRANGE',[prefix+'pending','0','99'])){
-      console.log(key, await redis.send('HGET',[prefix+'rows',key]));
+    const now=Date.now();
+    const keys=await redis.send('ZREVRANGEBYSCORE',[prefix+'pending',String(now),'('+String(now-weekMs)]);
+    if(keys.length){
+      const records=await redis.send('HMGET',[prefix+'rows',...keys]);
+      const rows=records.map((raw,index)=>({raw,id:keys[index]})).filter(entry=>entry.raw);
+      rows.sort((a,b)=>Number(Boolean(JSON.parse(b.raw).thumbnail))-Number(Boolean(JSON.parse(a.raw).thumbnail)));
+      for(const entry of rows.slice(0,100))console.log(entry.id,entry.raw);
     }
   }else if(['approve','publish','reject'].includes(action)){
     const raw=await redis.send('HGET',[prefix+'rows',id]);
     if(!raw)throw Error('Unknown article');
     const row=JSON.parse(raw);
+    if(action!=='reject'&&!recentNews(Date.parse(row.published_at)))throw Error('Article outside seven-day window');
     if(action==='approve'){
       if(row.status!=='pending')throw Error('Expected pending article');
       const edit=JSON.parse(await Bun.file(file).text());

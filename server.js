@@ -25,6 +25,7 @@ const assets = new Map(process.env.SOL_BUILD_ASSETS ? JSON.parse(process.env.SOL
   ['/panel-dimensions', 'panel-dimensions.html'],
   ['/panel-dimensions/', 'panel-dimensions.html'],
   ['/info-page.js', 'info-page.js'],
+  ...Array.from(new Bun.Glob('modules/*.json').scanSync({cwd:new URL('./dist/',import.meta.url).pathname}),name=>['/'+name,name]),
 
   ['/sun-compass', 'compass.html'],
   ['/sun-compass/', 'compass.html'],
