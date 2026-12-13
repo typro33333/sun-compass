@@ -15,7 +15,7 @@
     requestAnimationFrame(()=>{pendingFrame=false;render();});
   }
   let showSunPath=true;
-  let obstacles=[],outline=null;
+  let obstacles=[],neighborOffsets,outline=null;
   let savedState=null;
   try {savedState=PlannerState.load(localStorage);} catch {}
   function snapshot() {
@@ -78,7 +78,8 @@
       ? placedPanels : G.packPanels(count,c.bearing-c.house,c.length,c.width,module,c.outline);
     positionCacheKey=key;positionCache=positions;return positions;
   }
-  const openLayout=createPanelLayoutEditor({getConfiguration:configuration,getPositions,apply:(positions,objects,boundary)=>{
+  const openLayout=createPanelLayoutEditor({getConfiguration:configuration,getPositions,apply:(positions,objects,boundary,offsets)=>{
+    neighborOffsets=offsets;
     outline=boundary;
     obstacles=objects;
     placedPanels=positions.map(p=>({...p}));controls.count.value=positions.length;
@@ -99,7 +100,7 @@
     if(e.key==='Escape') { settingsPanel.open=false;settingsToggle.focus(); }
   });
   function configuration() {
-    return {...(globalThis.selectedPVModule?.watts===Number(controls.watts.value)?{module:globalThis.selectedPVModule}:{}),...Object.fromEntries(Object.entries(controls).map(([k,node])=>[k,Number(node.value)])),...(outline?{outline}:{}),...(obstacles.length?{obstacles}: {})};
+    return {...(neighborOffsets?{neighborOffsets}:{}),...(globalThis.selectedPVModule?.watts===Number(controls.watts.value)?{module:globalThis.selectedPVModule}:{}),...Object.fromEntries(Object.entries(controls).map(([k,node])=>[k,Number(node.value)])),...(outline?{outline}:{}),...(obstacles.length?{obstacles}: {})};
   }
   function sharedScene() {
     const c=configuration(),positions=getPositions(c.count),key=JSON.stringify([c,positions]);
@@ -570,6 +571,7 @@
     globalThis.restorePVSelection?.();
     outline=state.config.outline||null;
     obstacles=state.config.obstacles||[];
+    neighborOffsets=state.config.neighborOffsets;
     for(const [name,value] of Object.entries(state.config))if(controls[name])controls[name].value=value;
     placedPanels=state.positions;
     previousHouse=Number(controls.house.value);

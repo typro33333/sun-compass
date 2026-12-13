@@ -197,10 +197,13 @@ if (pathname === '/solar-calculator') {
   node('date').value='2024-01-01';node('date').change();
   assert.equal(Number(node('year-day').max),366);
   const heldTime=node('time').value;
-  node('year-day').input({target:{value:'60'}});
+  node('year-day').value='60';node('year-day').input();
+  assert.equal(node('date').value,'2024-02-29','Dragging updates the simulation before release');
+  assert.equal(node('year-date').textContent,'29/02/2024');
+  node('year-day').change();
   assert.equal(node('date').value,'2024-02-29');
   assert.equal(node('time').value,heldTime,'Annual simulation preserves selected clock time');
-  node('year-day').input({target:{value:'366'}});
+  node('year-day').value='366';node('year-day').input();node('year-day').change();
   assert.equal(node('date').value,'2024-12-31');
   node('year-play').onclick();
   assert.equal(node('date').value,'2024-01-01','Restart annual playback at year start');
@@ -212,6 +215,8 @@ if (pathname === '/solar-calculator') {
 
   node('date').value='2026-06-21';node('date').change();
   node('month').value='12';node('month').input();
+  assert.equal(node('date').value,'2026-12-21','Month changes during dragging');
+  node('month').change();
   assert.match(node('date').value,/2026-12-21/);
   await new Promise(resolve=>setImmediate(resolve));
   assert.notEqual(node('rise-time').textContent,juneRise,'Month must update sunrise on calculator');

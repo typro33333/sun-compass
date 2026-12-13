@@ -187,58 +187,93 @@
 
   function siteBuildings(c) {
     return [{x:0,z:0,width:c.width,depth:c.length,height:(c.floors+1)*3.2,main:true,footprint:c.outline?roofOutline(c):null,thai:c.roof},
-      ...neighbors(c.left,c.right,c.length,c.leftRoof,c.rightRoof,c.width)];
+      ...neighbors(c.left,c.right,c.length,c.leftRoof,c.rightRoof,c.width).map(b=>{
+        const side=b.x<0?'left':'right',offset=c.neighborOffsets?.[side];
+        return {...b,side,x:b.x+(offset?.x||0),z:offset?.z||0};
+      })];
+  }
+  const obstacleSizes={tree:{width:4,height:10},tank:{width:1.46,height:2},antenna:{width:1.3,height:3},chimney:{width:1,height:1.5}};
+  function obstacleSize(object){
+    return {...obstacleSizes[object.type],porosity:0,...object};
   }
   function obstacleGeometry(c) {
     const faces=[], volumes=[];
     const buildings=siteBuildings(c);
-    function column(x,z,r,base,top,color,upper=r,stretch=1,bottomSlope=0) {
-      const ring=(radius,y)=>Array.from({length:12},(_,i)=>[x+radius*Math.cos(i*Math.PI/6),y,z+radius*stretch*Math.sin(i*Math.PI/6)]);
-      const low=ring(r,base),high=ring(upper,top);
-      for(const point of low)point[1]+=bottomSlope*(point[0]-x);
-      const planes=[[bottomSlope,-1,0,bottomSlope*x-base],[0,1,0,top]];
-      const face=points=>faces.push({p:points.map(p=>rotate(p,c.house)),color,stroke:color});
-      face(high);face(low);
-      low.forEach((a,i)=>{
-        const j=(i+1)%low.length,b=low[j],h=high[i];
-        const nx=b[2]-a[2],nz=a[0]-b[0],ny=-(nx*(h[0]-a[0])+nz*(h[2]-a[2]))/(top-base);
-        planes.push([nx,ny,nz,nx*a[0]+ny*base+nz*a[2]]);
-        face([a,b,high[j],h]);
-      });
-      volumes.push(planes);
+    let horizontal=1,vertical=1,opening=0;
+    function column(x,z,r,base,top,color,upper=r,stretch=1,bottomSlope=0,crown=false) {
+      if(crown && opening===100)return;
+      r*=horizontal;upper*=horizontal;
+      const sectors=crown && opening>0?3:1;
+      for(let sector=0;sector<sectors;sector++){
+        const arc=sectors===1?2*Math.PI:2*Math.PI/3*(1-opening/100);
+        const start=sector*2*Math.PI/3;
+        const angles=sectors===1?Array.from({length:12},(_,i)=>i*Math.PI/6):
+          Array.from({length:5},(_,i)=>start+arc*i/4);
+        const ring=(radius,y)=>{
+          const points=angles.map(a=>[x+radius*Math.cos(a),y,z+radius*stretch*Math.sin(a)]);
+          if(sectors>1)points.unshift([x,y,z]);
+          return points;
+        };
+        const low=ring(r,base),high=ring(upper,top);
+        for(const point of low)point[1]+=bottomSlope*(point[0]-x);
+        const planes=[[bottomSlope,-1,0,bottomSlope*x-base],[0,1,0,top]];
+        const face=points=>faces.push({p:points.map(p=>rotate(p,c.house)),color,stroke:color});
+        face(high);face(low);
+        low.forEach((a,i)=>{
+          const j=(i+1)%low.length,b=low[j],h=high[i];
+          const nx=b[2]-a[2],nz=a[0]-b[0],ny=-(nx*(h[0]-a[0])+nz*(h[2]-a[2]))/(top-base);
+          planes.push([nx,ny,nz,nx*a[0]+ny*base+nz*a[2]]);
+          face([a,b,high[j],h]);
+        });
+        volumes.push(planes);
+      }
     }
-    for(const {type,x,z} of c.obstacles||[]) {
+    for(const object of c.obstacles||[]) {
+      const {type,x,z,width,height,porosity}=obstacleSize(object);
+      horizontal=width/obstacleSizes[type].width;
+      vertical=height/obstacleSizes[type].height;
+      opening=porosity;
       if(type==='tree') {
-        column(x,z,.32,0,6,'#76553b',.2);
-        column(x,z,1,4.8,6.8,'#385f44',2);
-        column(x,z,2,6.8,8.5,'#548553',1.65);
-        column(x,z,1.65,8.5,10,'#78a468',.38);
+        column(x,z,.32,0,6*vertical,'#76553b',.2);
+        column(x,z,1,4.8*vertical,6.8*vertical,'#385f44',2,1,0,true);
+        column(x,z,2,6.8*vertical,8.5*vertical,'#548553',1.65,1,0,true);
+        column(x,z,1.65,8.5*vertical,10*vertical,'#78a468',.38,1,0,true);
         continue;
       }
       const roof=buildings.find(b=>Math.abs(x-b.x)<=b.width/2 && Math.abs(z-b.z)<=b.depth/2 && (!b.footprint||fitsOutline(b.footprint,x,z)));
       if(!roof)continue;
       let base=roofHeight(x-roof.x,roof.height,roof.thai,roof.width);
+      if(type==='chimney'){
+        const r=width/2, floor=roof.thai?Math.min(base,roofHeight(Math.abs(x-roof.x)+r,roof.height,true,roof.width)):base;
+        const top=roofHeight(Math.max(0,Math.abs(x-roof.x)-r),roof.height,roof.thai,roof.width)+height;
+        const low=[[x-r,floor,z-r],[x+r,floor,z-r],[x+r,floor,z+r],[x-r,floor,z+r]];
+        const high=low.map(([u,,v])=>[u,top,v]);
+        for(const poly of [high,...low.map((a,i)=>[a,low[(i+1)%4],high[(i+1)%4],high[i]])])
+          faces.push({p:poly.map(p=>rotate(p,c.house)),color:'#9d7564',stroke:'#735948'});
+        volumes.push([[1,0,0,x+r],[-1,0,0,r-x],[0,0,1,z+r],[0,0,-1,r-z],[0,1,0,top],[0,-1,0,-floor]]);
+        continue;
+      }
       if(type==='antenna') {
-        column(x,z,.075,base,base+3,'#505f65');
-        for(const h of [2.1,2.6,2.95])column(x,z,.65,base+h,base+h+.04,'#aebbc0',.65,.06);
+        column(x,z,.075,base,base+height,'#505f65');
+        for(const h of [2.1,2.6,2.95])column(x,z,.65,base+h*vertical,base+(h+.04)*vertical,'#aebbc0',.65,.06);
       } else {
         if(roof.thai) {
           // The widest band can reach across the ridge on a narrow roof.
-          const ridgeDistance=Math.max(0,Math.abs(x-roof.x)-.73);
+          const ridgeDistance=Math.max(0,Math.abs(x-roof.x)-.73*horizontal);
           base=roofHeight(ridgeDistance,roof.height,true,roof.width);
           for(const dx of [-.3,.3])for(const dz of [-.3,.3]) {
-            const footX=x+dx;
+            const footX=x+dx*horizontal;
             const contact=roofHeight(footX-roof.x,roof.height,true,roof.width);
             const slope=-Math.sign(footX-roof.x)*3/(roof.width/2+.5);
             // A short stand keeps the tank level; each foot follows its roof face.
-            column(footX,z+dz,.055,contact,base+.12,'#536875',.055,1,slope);
+            column(footX,z+dz*horizontal,.055,contact,base+.12,'#536875',.055,1,slope);
           }
           base+=.12;
         }
-        column(x,z,.52,base,base+.22,'#536875');
-        column(x,z,.7,base+.22,base+1.75,'#83a6b5');
-        for(const h of [.35,.82,1.4])column(x,z,.73,base+h,base+h+.07,'#c4d6da');
-        column(x,z,.7,base+1.75,base+2,'#adcad2',.3);
+        column(x,z,.52,base,base+.22*vertical,'#536875');
+        column(x,z,.7,base+.22*vertical,base+1.75*vertical,'#83a6b5');
+        for(const h of [.35,.82,1.4])column(x,z,.73,base+h*vertical,base+(h+.07)*vertical,'#c4d6da');
+        column(x,z,.7,base+1.75*vertical,base+height,'#adcad2',.3);
       }
     }
     return {faces,volumes};
@@ -256,7 +291,7 @@
     // Exact same module dimensions, rotation, shifts and mounting height for render and energy.
     const surfaces=panelSurfaces(c,positions);
     const buildings=siteBuildings(c),adjacent=buildings.slice(1);
-    const roofs=buildings.map(b=>b.footprint?b.footprint.map(([x,z])=>rotateHouse([x,b.height,z])):[[b.x-b.width/2,b.height,-b.depth/2],[b.x+b.width/2,b.height,-b.depth/2],[b.x+b.width/2,b.height,b.depth/2],[b.x-b.width/2,b.height,b.depth/2]].map(rotateHouse));
+    const roofs=buildings.map(b=>b.footprint?b.footprint.map(([x,z])=>rotateHouse([x,b.height,z])):[[b.x-b.width/2,b.height,b.z-b.depth/2],[b.x+b.width/2,b.height,b.z-b.depth/2],[b.x+b.width/2,b.height,b.z+b.depth/2],[b.x-b.width/2,b.height,b.z+b.depth/2]].map(rotateHouse));
     const roofFaces=buildings.filter(b=>b.thai).flatMap(b=>{
       if(b.footprint) {
         const faces=[];
@@ -275,7 +310,7 @@
         return faces.map(f=>f.map(rotateHouse));
       }
       const l=b.x-b.width/2-.5,r=b.x+b.width/2+.5,d=b.depth/2+.5,h=b.height;
-      return [[[l,h,-d],[b.x,h+3,-d],[b.x,h+3,d],[l,h,d]],[[b.x,h+3,-d],[r,h,-d],[r,h,d],[b.x,h+3,d]],[[l,h,-d],[r,h,-d],[b.x,h+3,-d]],[[l,h,d],[b.x,h+3,d],[r,h,d]]].map(f=>f.map(rotateHouse));
+      return [[[l,h,-d],[b.x,h+3,-d],[b.x,h+3,d],[l,h,d]],[[b.x,h+3,-d],[r,h,-d],[r,h,d],[b.x,h+3,d]],[[l,h,-d],[r,h,-d],[b.x,h+3,-d]],[[l,h,d],[b.x,h+3,d],[r,h,d]]].map(f=>f.map(([x,y,z])=>rotateHouse([x,y,z+b.z])));
     });
     const panels=surfaces.map((vertices,i)=>({id:i+1,position:vertices[0].map((v,k)=>(v+vertices[2][k])/2),dimensions:{width:module.width,length:module.length},azimuth:c.bearing,tilt:c.tilt,rotation:positions[i].rotation||0,normal:vector(c.bearing,90-c.tilt),vertices}));
     const objects=obstacleGeometry(c);
@@ -290,6 +325,6 @@
     });
     return {exposure:sample,cells};
   }
-  root.PanelGeometry = { roofOutline, validOutline, fitsOutline, siteBuildings, scene, panelSurfaces, occluders, obstacleGeometry, renderCells, moduleCatalog, moduleFor, packPanels, vector, angle, incidence, corners, shadow, rotate, neighbors, roofHeight, supports, panelLayout, individualPanels, validPlacement };
+  root.PanelGeometry = { obstacleSize, obstacleSizes, roofOutline, validOutline, fitsOutline, siteBuildings, scene, panelSurfaces, occluders, obstacleGeometry, renderCells, moduleCatalog, moduleFor, packPanels, vector, angle, incidence, corners, shadow, rotate, neighbors, roofHeight, supports, panelLayout, individualPanels, validPlacement };
   if (typeof module !== 'undefined') module.exports = root.PanelGeometry;
 })(typeof window !== 'undefined' ? window : globalThis);

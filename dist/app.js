@@ -67,14 +67,16 @@ async function refresh(){
   const request=++solarRequest,day=$('date').value,annualStep=yearAdvancing;
   globalThis.onSolarLocationChanged?.();syncMonth();loadWeather();
   if(!Solar.ready(day,lat,lon,offset)){
-    events=null;
-    solarNotice('Đang tải vị trí mặt trời…');
-    $('play').disabled=true;
-    $('selected-time').textContent=fmt(minute);
-    globalThis.renderSolarScene?.();
-    globalThis.renderPanelPlanner?.();
-    for(const id of ['rise-time','set-time','rise-dir','set-dir','daylength','azimuth','altitude','phase'])$(id).textContent='—';
-    $('plot').innerHTML='';
+    if(!annualStep || !events){
+      events=null;
+      solarNotice('Đang tải vị trí mặt trời…');
+      $('play').disabled=true;
+      $('selected-time').textContent=fmt(minute);
+      globalThis.renderSolarScene?.();
+      globalThis.renderPanelPlanner?.();
+      for(const id of ['rise-time','set-time','rise-dir','set-dir','daylength','azimuth','altitude','phase'])$(id).textContent='—';
+      $('plot').innerHTML='';
+    }
     try {await Solar.load(day,lat,lon,offset);}
     catch {
       if(request===solarRequest){
@@ -125,59 +127,97 @@ globalThis.addEventListener?.('focus', () => {
 });
 $('now').onclick=()=>{stop();setCurrentTime();refresh();};
 $('play').onclick=()=>{stopYear();if(playing){stop();return;}$('play').textContent='Tạm dừng';$('play').dataset.playing='true';playing=setInterval(()=>{minute=(minute+3)%1440;draw();},100);};
-function syncMonth() {
-  syncYear();
-  const [year, month] = $('date').value.split('-');
+function syncMonth(day=$('date').value) {
+  syncYear(day);
+  const [year, month] = day.split('-');
+  if ($('year-month')) {
+    if(Number($('year-month').value)!==Number(month)) $('year-month').value=Number(month);
+    $('year-month-value').textContent=String(Number(month));
+  }
   $('month').value = Number(month);
   $('month-label').textContent = `Tháng ${Number(month)} / ${year}`;
   $('month').setAttribute('aria-valuetext', `Tháng ${Number(month)} năm ${year}`);
 }
-$('month').addEventListener('input', () => {
-  stop();
-  const [year, , day] = $('date').value.split('-').map(Number);
-  const month = Number($('month').value);
+function monthDate(slider,anchor) {
+  const [year, , day] = anchor.split('-').map(Number);
+  const month = Number(slider.value);
   const maxDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  $('date').value = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(Math.min(day, maxDay)).padStart(2, '0')}`;
-  refresh();
-});
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(Math.min(day,maxDay)).padStart(2,'0')}`;
+}
+function bindDateSlider(slider,readDay){
+  let timer=null,lastUpdate=0;
+  function update(){
+    clearTimeout(timer);timer=null;
+    lastUpdate=Date.now();
+    const day=readDay();
+    if(day!==$('date').value)selectSimulationDate(day);
+  }
+  slider.addEventListener('input',()=>{
+    stop();
+    syncMonth(readDay());
+    const wait=100-(Date.now()-lastUpdate);
+    if(wait<=0)update();
+    else if(timer===null)timer=setTimeout(update,wait);
+  });
+  slider.addEventListener('change',update);
+  slider.addEventListener('pointercancel',update);
+}
+function bindMonthSlider(slider){
+  let anchor;
+  slider.addEventListener('pointerdown',()=>{anchor=$('date').value;stop();});
+  const update=()=>{
+    stop();
+    const day=monthDate(slider,anchor||$('date').value);
+    if(day!==$('date').value)selectSimulationDate(day);
+  };
+  slider.addEventListener('input',update);
+  slider.addEventListener('change',()=>{update();anchor=null;});
+  slider.addEventListener('pointerup',()=>{anchor=null;});
+  slider.addEventListener('pointercancel',()=>{anchor=null;});
+}
+bindMonthSlider($('month'));
+if ($('year-month')) bindMonthSlider($('year-month'));
 function stopYear() {
   clearInterval(yearPlaying); yearPlaying = null;
   if ($('year-play')) { $('year-play').textContent = 'Chạy cả năm'; $('year-play').setAttribute('aria-pressed', 'false'); }
 }
-function syncYear() {
+function syncYear(day=$('date').value) {
   if (!$('year-day')) return;
-  const day = $('date').value, year = Number(day.slice(0,4));
+  const year = Number(day.slice(0,4));
   const start = Date.UTC(year,0,1);
   $('year-day').max = (Date.UTC(year+1,0,1)-start)/86400000;
   $('year-day').value = Math.round((Date.parse(day+'T00:00:00Z')-start)/86400000)+1;
   $('year-day').setAttribute('aria-valuetext', day);
   $('year-date').textContent = day.split('-').reverse().join('/');
 }
-function selectYearDay(value) {
+function yearDate(value) {
   const year = Number($('date').value.slice(0,4));
   const max = (Date.UTC(year+1,0,1)-Date.UTC(year,0,1))/86400000;
   const day = Math.max(1, Math.min(max, Number(value)));
+  return new Date(Date.UTC(year,0,day)).toISOString().slice(0,10);
+}
+function selectSimulationDate(day) {
   yearAdvancing = true;
   try {
-    $('date').value = new Date(Date.UTC(year,0,day)).toISOString().slice(0,10);
+    $('date').value = day;
     if (locationReady) refresh(); else syncMonth();
   } finally { yearAdvancing = false; }
 }
-if ($('year-day')) $('year-day').addEventListener('input', event => { stop(); selectYearDay(event.target.value); });
+if ($('year-day')) bindDateSlider($('year-day'),()=>yearDate($('year-day').value));
 if ($('year-play')) $('year-play').onclick = () => {
   if (yearPlaying !== null) { stopYear(); return; }
   if (!locationReady) return;
   stop(); syncYear();
-  if (Number($('year-day').value) >= Number($('year-day').max)) selectYearDay(1);
+  if (Number($('year-day').value) >= Number($('year-day').max)) selectSimulationDate(yearDate(1));
   $('year-play').textContent = 'Tạm dừng'; $('year-play').setAttribute('aria-pressed','true');
   yearPlaying = setInterval(() => {
     const next = Math.min(Number($('year-day').max), Number($('year-day').value)+3);
-    selectYearDay(next);
+    selectSimulationDate(yearDate(next));
     if (next >= Number($('year-day').max)) stopYear();
   }, 180);
 };
 if (typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-syncYear();
+syncMonth();
 let weatherKey = '', weatherUpdated = 0, weatherRequest = 0, weatherController;
 let weatherAvailable = false;
 function updateWeatherVisibility() {

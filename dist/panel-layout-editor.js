@@ -4,7 +4,12 @@
     dialog.id='panel-layout-dialog';
     dialog.setAttribute('aria-labelledby','panel-layout-title');
     dialog.innerHTML=`<form method="dialog"><div class="energy-heading"><h2 id="panel-layout-title">Sắp xếp mô phỏng nhà</h2><button aria-label="Đóng bố trí">✕</button></div></form>
-      <div class="layout-toolbox"><button type="button" id="layout-add">+ Tấm pin</button><button type="button" id="layout-auto">Xếp tự động</button><button type="button" id="layout-shape" aria-pressed="false">Chỉnh góc mái</button><details class="layout-extras"><summary>Thêm vật cản</summary><div class="layout-actions"><button type="button" id="layout-tree">Thêm cây lớn (10 m)</button><button type="button" id="layout-tank">Thêm bồn nước (2 m)</button><button type="button" id="layout-antenna">Thêm ăng-ten (3 m)</button></div></details></div>
+      <div class="layout-toolbox"><button type="button" id="layout-add">+ Tấm pin</button><button type="button" id="layout-auto">Xếp tự động</button><button type="button" id="layout-shape" aria-pressed="false">Chỉnh góc mái</button><details class="layout-extras"><summary>Thêm vật cản</summary><div class="layout-actions"><button type="button" id="layout-tree">Thêm cây lớn (10 m)</button><button type="button" id="layout-tank">Thêm bồn nước (2 m)</button><button type="button" id="layout-antenna">Thêm ăng-ten (3 m)</button><button type="button" id="layout-chimney">Thêm ống khói</button></div></details></div>
+      <fieldset id="object-properties" hidden><legend>Kích thước vật cản</legend><div class="energy-fields">
+        <label>Chiều cao (m)<input id="object-height" type="number" min=".1" max="30" step="any"></label>
+        <label>Bề rộng (m)<input id="object-width" type="number" min=".1" max="20" step="any"></label>
+        <label id="canopy-property">Độ thưa tán (%)<input id="object-porosity" type="number" min="0" max="100" step="any"></label>
+      </div></fieldset>
       <div class="layout-board"><svg id="layout-plane" role="group" aria-label="Mặt phẳng sắp xếp pin, cửa chính ở phía dưới"></svg>
       <div id="panel-context-actions" role="group" aria-label="Thao tác với đối tượng đã chọn" hidden>
         <button type="button" id="layout-rotate" aria-label="Kéo quanh tâm để xoay tấm pin" title="Kéo quanh tâm để xoay tấm pin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/></svg></button>
@@ -31,21 +36,22 @@
     const bearing=()=>c.bearing-c.house;
     function message(text){find('layout-status').textContent=text;}
     let appliedLayout;
-    const snapshot=()=>JSON.stringify([draft,objects,c.outline]);
+    const snapshot=()=>JSON.stringify([draft,objects,c.outline,c.neighborOffsets]);
     function applyChanges() {
       const next=snapshot();
       if(next===appliedLayout)return;
-      apply(draft,objects.map(object=>({...object})),c.outline);
+      apply(draft,objects.map(object=>({...object})),c.outline,c.neighborOffsets);
       appliedLayout=next;
     }
     function draw(focus=false) {
       if(!drag && !rotationHold)applyChanges();
       const corners=PanelGeometry.roofOutline(c);
       const polygons=PanelGeometry.individualPanels(draft,bearing(),0,0,module());
-      const pad=objects.length?6:editingRoof?2:1;
+      const pad=buildings.length>1?6:objects.length?6:editingRoof?2:1;
       const left=Math.min(...buildings.map(b=>b.x-b.width/2))-pad;
       const right=Math.max(...buildings.map(b=>b.x+b.width/2))+pad;
-      svg.setAttribute('viewBox',`${-right} ${-c.length/2-pad} ${right-left} ${c.length+pad*2}`);
+      const back=Math.min(...buildings.map(b=>b.z-b.depth/2))-pad,front=Math.max(...buildings.map(b=>b.z+b.depth/2))+pad;
+      if(!drag?.house)svg.setAttribute('viewBox',`${-right} ${-front} ${right-left} ${front-back}`);
       svg.innerHTML=buildings.map(b=>{
         const label=b.main?'Nhà chính · Cửa chính':b.x<0?'Nhà bên trái':'Nhà bên phải';
         const ridge=b.thai?`<path d="M ${-b.x} ${-b.depth/2} v ${b.depth}" stroke="#897965" stroke-width=".09"/>`:'';
@@ -55,7 +61,7 @@
           return `<polygon points="${corners.map(([x,z])=>[-x,-z].join(',')).join(' ')}" fill="#e1ebe3" stroke="#718b7b" stroke-width=".08"/>
             <defs><clipPath id="layout-main-roof"><polygon points="${corners.map(([x,z])=>[-x,-z].join(',')).join(' ')}"/></clipPath></defs><g clip-path="url(#layout-main-roof)">${ridge}</g><path d="M ${midX+(f[0]-a[0])*.08} ${midZ+(f[1]-a[1])*.08} L ${midX-(f[0]-a[0])*.08} ${midZ-(f[1]-a[1])*.08}" stroke="#c98213" stroke-width=".16"/><text x="${midX}" y="${midZ+.65}" text-anchor="middle" font-size=".48" fill="currentColor">${label}</text>`;
         }
-        return `<rect x="${-b.x-b.width/2}" y="${-b.depth/2}" width="${b.width}" height="${b.depth}" fill="#cfbeb0" stroke="#718b7b" stroke-width=".08"/>${ridge}<text x="${-b.x}" y="${b.depth/2+.65}" text-anchor="middle" font-size=".48" fill="currentColor">${label}</text>`;
+        return `<g data-house="${b.side}" tabindex="0" role="button" aria-label="${label}" transform="translate(0 ${-b.z})"><title>Kéo để di chuyển · ${label}</title><rect x="${-b.x-b.width/2}" y="${-b.depth/2}" width="${b.width}" height="${b.depth}" fill="#cfbeb0" stroke="#718b7b" stroke-width=".08"/>${ridge}<text x="${-b.x}" y="${b.depth/2+.65}" text-anchor="middle" font-size=".48" fill="currentColor">${label}</text></g>`;
       }).join('');
       polygons.forEach((p,i)=>{
         const node=document.createElementNS('http://www.w3.org/2000/svg','polygon');
@@ -63,12 +69,13 @@
         node.setAttribute('fill',i===selected?'#2689a6':'#214d70');node.setAttribute('stroke',i===selected?'#f2ae37':'#b9dce7');node.setAttribute('stroke-width','.06');
         node.setAttribute('tabindex','0');node.setAttribute('role','button');node.setAttribute('aria-label',`Tấm pin ${i+1}`);node.setAttribute('aria-pressed',String(i===selected));node.dataset.index=i;svg.append(node);
       });
-      objects.forEach(({type,x,z},i)=>{
+      objects.forEach((object,i)=>{
+        const {type,x,z,width,porosity}=PanelGeometry.obstacleSize(object);
         const marker=document.createElementNS('http://www.w3.org/2000/svg','g');
-        for(const [key,value] of Object.entries({transform:`translate(${-x} ${-z})`,tabindex:0,role:'button','aria-label':type==='tree'?'Cây lớn':type==='tank'?'Bồn nước':'Ăng-ten'}))marker.setAttribute(key,value);
-        const icon=type==='tree'?'<circle r="1.95" fill="#476f45"/><circle cx="-.58" cy="-.4" r="1.18" fill="#85a86a"/><circle cx=".65" cy=".2" r="1" fill="#649157"/>':type==='tank'?'<circle r=".7" fill="#9cbac6" stroke="#526e7c" stroke-width=".09"/><circle r=".45" fill="none" stroke="#dbe5ea" stroke-width=".09"/><circle r=".18" fill="#597b88"/>':'<path d="M0 -.82V.82 M-.6 -.5H.6 M-.45 0H.45 M-.3 .5H.3" stroke="#344c59" stroke-width=".12"/>';
+        for(const [key,value] of Object.entries({transform:`translate(${-x} ${-z}) scale(${width/PanelGeometry.obstacleSizes[type].width})`,tabindex:0,role:'button','aria-label':type==='tree'?'Cây lớn':type==='tank'?'Bồn nước':type==='chimney'?'Ống khói':'Ăng-ten'}))marker.setAttribute(key,value);
+        const icon=type==='tree'?'<circle r="1.95" fill="#476f45"/><circle cx="-.58" cy="-.4" r="1.18" fill="#85a86a"/><circle cx=".65" cy=".2" r="1" fill="#649157"/>':type==='tank'?'<circle r=".7" fill="#9cbac6" stroke="#526e7c" stroke-width=".09"/><circle r=".45" fill="none" stroke="#dbe5ea" stroke-width=".09"/><circle r=".18" fill="#597b88"/>':type==='chimney'?'<rect x="-.5" y="-.5" width="1" height="1" fill="#9d7564"/>':'<path d="M0 -.82V.82 M-.6 -.5H.6 M-.45 0H.45 M-.3 .5H.3" stroke="#344c59" stroke-width=".12"/>';
         const radius=type==='tree'?2.1:.85;
-        marker.innerHTML=`<circle r="${radius}" fill="transparent" stroke="${i===objectIndex?'#c98213':'none'}" stroke-width=".1"/><g pointer-events="none">${icon}</g>`;
+        marker.innerHTML=`<circle r="${radius}" fill="transparent" stroke="${i===objectIndex?'#c98213':'none'}" stroke-width=".1"/><g pointer-events="none" opacity="${type==='tree'?1-.008*porosity:1}">${icon}</g>`;
         if(marker.firstElementChild)marker.firstElementChild.dataset.object=i;
         marker.setAttribute('pointer-events','bounding-box');
         marker.dataset.object=i;svg.append(marker);
@@ -83,7 +90,14 @@
         handle.dataset.corner=i;svg.append(handle);
       });
       find('layout-delete-object').disabled=objectIndex<0;
-      find('layout-tree').disabled=find('layout-tank').disabled=find('layout-antenna').disabled=objects.length>=20;
+      const object=objects[objectIndex];
+      find('object-properties').hidden=!object;
+      if(object){
+        const values=PanelGeometry.obstacleSize(object);
+        for(const key of ['height','width','porosity'])find('object-'+key).value=values[key];
+        find('canopy-property').hidden=object.type!=='tree';
+      }
+      find('layout-chimney').disabled=find('layout-tree').disabled=find('layout-tank').disabled=find('layout-antenna').disabled=objects.length>=20;
       find('layout-remove').hidden=objectIndex>=0;
       find('layout-rotate').hidden=objectIndex>=0;
       find('layout-delete-object').hidden=objectIndex<0;
@@ -155,7 +169,20 @@
       const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
       return {x:-p.x,y:-p.y};
     };
-    for(const type of ['tree','tank','antenna'])find('layout-'+type).onclick=()=>{
+    for(const key of ['height','width','porosity'])find('object-'+key).onchange=e=>{
+      const object=objects[objectIndex],field=e.target,value=field.valueAsNumber;
+      if(!object)return;
+      if(!Number.isFinite(value)||!field.checkValidity()){field.reportValidity();field.value=PanelGeometry.obstacleSize(object)[key];return;}
+      if(key==='width' && object.type!=='tree'){
+        const roof=buildings.find(b=>Math.abs(object.x-b.x)<=b.width/2 && Math.abs(object.z-b.z)<=b.depth/2);
+        if(!roof || Math.abs(object.x-roof.x)+value/2>roof.width/2 || Math.abs(object.z-roof.z)+value/2>roof.depth/2 ||
+          (roof.footprint&&!PanelGeometry.fitsOutline(roof.footprint,object.x,object.z,value/2))){
+          message('Bề rộng vượt mép mái tại vị trí này.');draw();return;
+        }
+      }
+      object[key]=value;draw();
+    };
+    for(const type of ['tree','tank','antenna','chimney'])find('layout-'+type).onclick=()=>{
       dialog.querySelector('.layout-extras').open=false;
       if(objects.length>=20)return;
       objectIndex=objects.push({type,x:0,z:type==='tree'?c.length/2+3:0})-1;draw();
@@ -169,10 +196,11 @@
       } else {
         const roof=buildings.find(b=>Math.abs(x-b.x)<=b.width/2 && Math.abs(z-b.z)<=b.depth/2);
         if(!roof)return;
-        const inset=object.type==='tank'?.73:.65;
+        const inset=PanelGeometry.obstacleSize(object).width/2;
+        if(inset*2>Math.min(roof.width,roof.depth))return;
         if(roof.footprint&&!PanelGeometry.fitsOutline(roof.footprint,x,z,inset))return;
         object.x=Math.max(roof.x-roof.width/2+inset,Math.min(roof.x+roof.width/2-inset,x));
-        object.z=Math.max(-roof.depth/2+inset,Math.min(roof.depth/2-inset,z));
+        object.z=Math.max(roof.z-roof.depth/2+inset,Math.min(roof.z+roof.depth/2-inset,z));
       }
       draw();
     }
@@ -191,11 +219,27 @@
       c.outline=normalized;buildings=PanelGeometry.siteBuildings(c);draw();
       message(boundary.map(([u,v],j)=>Math.hypot(u-boundary[(j+1)%4][0],v-boundary[(j+1)%4][1]).toFixed(2)+' m').join(' · '));
     }
+    function moveHouse(side,x,z){
+      const b=buildings.find(b=>b.side===side),origin=(side==='left'?-1:1)*(c.width/2+4);
+      const clamp=(n,min,max)=>Math.max(min,Math.min(max,Math.round(n*10)/10));
+      const offset={x:clamp(x-origin,side==='left'?-10:0,side==='left'?0:10),z:clamp(z,-10,10)};
+      for(const o of objects){
+        if(o.type==='tree' || buildings.find(roof=>Math.abs(o.x-roof.x)<=roof.width/2 && Math.abs(o.z-roof.z)<=roof.depth/2)!==b)continue;
+        o.x+=origin+offset.x-b.x;o.z+=offset.z-b.z;
+      }
+      c.neighborOffsets={...c.neighborOffsets,[side]:offset};
+      buildings=PanelGeometry.siteBuildings(c);draw();
+    }
     svg.addEventListener('pointerdown',e=>{
       if(drag || e.button!==0)return;
       if(rotationHold)return;
       showSelectionActions=e.target.dataset.index!==undefined || e.target.dataset.object!==undefined;
       positionActions();
+      const house=e.target.closest?.('[data-house]')?.dataset.house;
+      if(house){
+        e.preventDefault();const b=buildings.find(b=>b.side===house),p=point(e);
+        objectIndex=-1;drag={house,id:e.pointerId,x:p.x-b.x,z:p.y-b.z};svg.setPointerCapture(e.pointerId);draw();return;
+      }
       if(e.target.dataset.corner!==undefined){
         e.preventDefault();drag={id:e.pointerId,corner:Number(e.target.dataset.corner)};
         svg.setPointerCapture(e.pointerId);return;
@@ -209,11 +253,12 @@
       const index=e.target.dataset.index;if(index===undefined)return;
       e.preventDefault();selected=Number(index);const p=point(e);drag={id:e.pointerId,x:p.x-draft[selected].x,z:p.y-draft[selected].z};svg.setPointerCapture(e.pointerId);draw();
     });
-    svg.addEventListener('pointermove',e=>{if(!drag || drag.id!==e.pointerId)return;const p=point(e);if(drag.corner!==undefined){moveCorner(drag.corner,p.x,p.y);return;}(drag.object?moveObject:move)(Math.round((p.x-drag.x)*10)/10,Math.round((p.y-drag.z)*10)/10);});
+    svg.addEventListener('pointermove',e=>{if(!drag || drag.id!==e.pointerId)return;const p=point(e);if(drag.house){moveHouse(drag.house,p.x-drag.x,p.y-drag.z);return;}if(drag.corner!==undefined){moveCorner(drag.corner,p.x,p.y);return;}(drag.object?moveObject:move)(Math.round((p.x-drag.x)*10)/10,Math.round((p.y-drag.z)*10)/10);});
     for(const name of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(name,e=>{
       if(!drag || drag.id!==e.pointerId)return;
-      const corner=drag.corner;
+      const {corner,house}=drag;
       drag=null;
+      if(house){draw();svg.querySelector('[data-house="'+house+'"]')?.focus({preventScroll:true});return;}
       positionActions();
       applyChanges();
       if(corner!==undefined)svg.querySelector('[data-corner="'+corner+'"]')?.focus({preventScroll:true});
@@ -221,6 +266,12 @@
       else svg.querySelector('[data-index="'+selected+'"]')?.focus({preventScroll:true});
     });
     svg.addEventListener('keydown',e=>{
+      const side=e.target.dataset.house;
+      if(side && e.key.startsWith('Arrow')){
+        e.preventDefault();const b=buildings.find(b=>b.side===side);
+        moveHouse(side,b.x+(e.key==='ArrowLeft'?.1:e.key==='ArrowRight'?-.1:0),b.z+(e.key==='ArrowUp'?.1:e.key==='ArrowDown'?-.1:0));
+        svg.querySelector('[data-house="'+side+'"]')?.focus();return;
+      }
       if(e.target.dataset.corner!==undefined && e.key.startsWith('Arrow')){
         e.preventDefault();
         const i=Number(e.target.dataset.corner),[x,z]=PanelGeometry.roofOutline(c)[i];

@@ -922,7 +922,7 @@ body.calculator-page .timeline-card .simulation-grid .daily-timeline .play-actio
 #panel-context-actions { flex-wrap: wrap; max-width: 100%; }
 #layout-rotate { touch-action: none; user-select: none; -webkit-touch-callout: none; }
 
-.compact-range-label { display: none; }
+.compact-range-label, .simulation-grid .range-wrap.month-of-year { display: none; }
 @media (max-width: 767px) {
   .calculator-page .planner-viewport > :is(.planner-stats, .planner-toolbar),
   .calculator-page .planner-viewport > .timeline-card:has(#solar-service-notice[hidden]) { display: none; }
@@ -938,6 +938,12 @@ body.calculator-page .timeline-card .simulation-grid .daily-timeline .play-actio
     display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center;
     gap: 6px; margin: 0; padding: 0;
   }
+  .planner-canvas-stage .simulation-grid .range-wrap.day-of-year { display: none; }
+  .planner-canvas-stage .simulation-grid .range-wrap.month-of-year {
+    display: grid; grid-template-columns: 48px minmax(0, 1fr); font-size: 11px;
+    white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  .month-of-year input { touch-action: none; }
   .planner-canvas-stage .compact-range-label { display: block; width: 28px; font-size: 11px; }
   .planner-canvas-stage .range-wrap input[type=range] { width: 100%; height: 28px; margin: 0; }
 }
@@ -1084,3 +1090,8 @@ body.calculator-page .timeline-card .simulation-grid .daily-timeline .play-actio
 @media (forced-colors: active) {
   :root body select:not([multiple]):not([size]) { appearance: auto; background-image: none; }
 }
+
+#layout-plane [data-house] { cursor: grab; }
+#layout-plane [data-house]:active { cursor: grabbing; }
+#object-properties { margin: 12px 0; padding: 12px; border: 1px solid var(--ui-border); border-radius: 10px; }
+#object-properties[hidden], #canopy-property[hidden] { display: none; }

@@ -11,9 +11,18 @@
       if(!root.PanelGeometry.validOutline(input.outline))return null;
       config.outline=input.outline.map(p=>p.slice());
     }
+    if(input.neighborOffsets){
+      config.neighborOffsets={};
+      for(const side of ['left','right']){
+        const offset=input.neighborOffsets[side];
+        if(offset===undefined)continue;
+        if(!offset||!inRange(offset.x,side==='left'?-10:0,side==='left'?0:10)||!inRange(offset.z,-10,10))return null;
+        config.neighborOffsets[side]={x:offset.x,z:offset.z};
+      }
+    }
     if(input.obstacles!==undefined) {
-      if(!Array.isArray(input.obstacles)||input.obstacles.length>20||input.obstacles.some(o=>!o||!['tree','tank','antenna'].includes(o.type)||!inRange(o.x,-30,30)||!inRange(o.z,-30,30)))return null;
-      config.obstacles=input.obstacles.map(({type,x,z})=>({type,x,z}));
+      if(!Array.isArray(input.obstacles)||input.obstacles.length>20||input.obstacles.some(o=>!o||!['tree','tank','antenna','chimney'].includes(o.type)||!inRange(o.x,-45,45)||!inRange(o.z,-45,45) || (o.width!==undefined&&!inRange(o.width,.1,20)) || (o.height!==undefined&&!inRange(o.height,.1,30)) || (o.porosity!==undefined&&(o.type!=='tree'||!inRange(o.porosity,0,100)))))return null;
+      config.obstacles=input.obstacles.map(({type,x,z,width,height,porosity})=>({type,x,z,...(width!==undefined?{width}:{}),...(height!==undefined?{height}:{}),...(porosity!==undefined?{porosity}:{})}));
     }
     if(input.module){if(!root.PanelGeometry.moduleFor(input.watts,input.module))return null;config.module=input.module;}
     if(input.watts!==undefined){if(!root.PanelGeometry.moduleFor(input.watts,input.module))return null;config.watts=input.watts;}

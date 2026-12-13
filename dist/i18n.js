@@ -1,4 +1,12 @@
 const solTranslations = [
+["Khám phá · Tìm hiểu · Tối ưu", "Explore · Understand · Optimize"],
+["Tìm hiểu", "Understand"],
+["Tối ưu", "Optimize"],
+["Công cụ hướng nắng", "Solar tools"],
+["Tìm hiểu điện mặt trời, pin lưu trữ và năng lượng tái tạo.", "Learn about solar power, battery storage and renewable energy."],
+["Tin điện mặt trời", "Solar News"],
+["Năng lượng tái tạo", "Renewable Energy"],
+["Lưu trữ năng lượng", "Energy Storage"],
 ["Nắng yếu → mạnh","Weak → strong sunlight"],
 ["Chưa có heatmap","No heatmap data"],
 ["Sắp xếp theo", "Sort by"],

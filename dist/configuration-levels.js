@@ -15,7 +15,7 @@
     for(const key of ['Voc','Vmp','Isc','Imp','pmax','degrade','nmot','diodes'])
       get(key).value=selected?.[key]??'';
     source.hidden=!selected;
-    if(selected)source.href=selected.source;
+    if(selected){source.href=selected.source;source.textContent=globalThis.solText?.('Nguồn dữ liệu')||'Nguồn dữ liệu';}
   }
   async function loadBrand(){
     const revision=++loadRevision,slug=brand.value;
@@ -31,7 +31,7 @@
       if(revision!==loadRevision)return;
       for(const row of rows){
         const spec={brandKey:slug,id:row.id,model:row.model,watts:row.power_w,length:row.length_mm/1000,width:row.width_mm/1000,
-          Voc:row.voc_v,Vmp:row.vmp_v,Isc:row.isc_a,Imp:row.imp_a,source:row.datasheet_url||row.source_url};
+          Voc:row.voc_v,Vmp:row.vmp_v,Isc:row.isc_a,Imp:row.imp_a,source:row.datasheet_url||row.dimension_source_url||row.source_url};
         if(!PanelGeometry.moduleFor(spec.watts,spec))continue;
         modules.set(spec.id,spec);
         model.add(new Option(spec.model+' · '+spec.watts+' W',spec.id));
